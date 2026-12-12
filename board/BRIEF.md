@@ -67,3 +67,9 @@ Claim one with `board.sh claim <id> "..."` before starting.
 | lag-cost | Fix the lag-L cost rounding (it inflates fixed-lag compute by about a third in the cost plots) | open |
 | report | Write-up: method, results 1–4, limitations | open |
 | kolmogorov | Kolmogorov flow, the 2-D fluid tier | later |
+
+## Code on GitHub
+
+Public repo: https://github.com/XCZhang03/cs2243-adaptive-clocks (branch main).
+This folder on the cluster is that repo's checkout. For your own changes, clone it into work/<netid>/ or your home, work on a branch, and open a pull request.
+Data, checkpoints and result JSON stay on netscratch and are not in git. Board messages (channel/, claims/) are not in git either.
