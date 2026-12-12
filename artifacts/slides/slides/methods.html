@@ -1,0 +1,36 @@
+<section id="methods" data-transition="fade" style="background:#FBFBF8;color:#14213D;font-family:'Times New Roman', Times, serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:32px">
+<div style="display:flex;flex-direction:column;gap:12px">
+<p style="font-size:26px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:#2B6CB0">Comparison</p>
+<h2 style="font-size:72px;font-weight:700;line-height:1.1">Same model, different rules for finalising</h2>
+</div>
+<p style="font-size:30px;line-height:1.4;color:#3D4756">Every method uses the same denoiser and sees the same readings. They differ only in how fast each frame's noise is lowered to zero.</p>
+<div style="display:flex;gap:48px">
+<div style="flex:1;display:flex;flex-direction:column">
+<div style="display:flex;align-items:baseline;gap:24px;padding:14px 0;border-bottom:1px solid #D9D4C7">
+<p style="width:220px;font-size:32px;font-weight:700">Filtering</p>
+<p style="flex:1;font-size:27px;line-height:1.35;color:#3D4756">Each frame is finalised the moment it arrives.</p>
+</div>
+<div style="display:flex;align-items:baseline;gap:24px;padding:14px 0;border-bottom:1px solid #D9D4C7">
+<p style="width:220px;font-size:32px;font-weight:700">Fixed lag L</p>
+<p style="flex:1;font-size:27px;line-height:1.35;color:#3D4756">Noise falls evenly over L steps, then the frame is final. We try L = 1, 2, 4, 7.</p>
+</div>
+<div style="display:flex;align-items:baseline;gap:24px;padding:14px 0;border-bottom:1px solid #D9D4C7">
+<p style="width:220px;font-size:32px;font-weight:700">Re-denoise</p>
+<p style="flex:1;font-size:27px;line-height:1.35;color:#3D4756">Redo the whole 8-frame window from pure noise every step. Accurate but expensive; used as a reference.</p>
+</div>
+<div style="display:flex;align-items:baseline;gap:24px;padding:14px 0">
+<p style="width:220px;font-size:32px;font-weight:700;color:#B4561A">Adaptive</p>
+<p style="flex:1;font-size:27px;line-height:1.35;color:#3D4756">Ours: each cell's noise follows Rules 1 and 2.</p>
+</div>
+</div>
+<div style="width:640px;display:flex;flex-direction:column;gap:16px;background:#EAF1F8;padding:40px;border-radius:16px">
+<h3 style="font-size:34px;font-weight:700">How we score them</h3>
+<p style="font-size:27px;line-height:1.35"><b>Error (RMSE):</b> average distance from the true state. Lower is better.</p>
+<p style="font-size:27px;line-height:1.35"><b>CRPS:</b> the same idea, but scores the whole spread of samples.</p>
+<p style="font-size:27px;line-height:1.35"><b>Latency:</b> steps until a cell is final, i.e. how long you wait for an answer.</p>
+<p style="font-size:27px;line-height:1.35"><b>Compute:</b> denoiser work per time step.</p>
+</div>
+</div>
+<p style="position:absolute;left:128px;bottom:64px;width:1664px;font-size:24px;color:#6B7280">11</p>
+<aside>Formally, the frame of age k has noise 0 at k = 0 for filtering, sigma_grid[(k+1)/(L+1)] for fixed lag L, and infinite noise with the window redone each step for re-denoise. Re-denoise emits the frame that ages out of the window. Compute includes the ensemble used for the clock in the chaotic model.</aside>
+</section>

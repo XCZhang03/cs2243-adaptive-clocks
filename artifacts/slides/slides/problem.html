@@ -1,0 +1,27 @@
+<section id="problem" data-transition="fade" style="background:#FBFBF8;color:#14213D;font-family:'Times New Roman', Times, serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:32px">
+<div style="display:flex;flex-direction:column;gap:12px">
+<p style="font-size:26px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:#B4561A">The problem</p>
+<h2 style="font-size:72px;font-weight:700;line-height:1.1">When should an estimate become final?</h2>
+</div>
+<p style="font-size:30px;line-height:1.4;color:#3D4756">A system changes over time, like weather on a grid. Each time step is a <b>frame</b>; each grid point is a <b>cell</b>. Sensors measure only a few cells per frame, with noise. A diffusion model fills in the rest by starting from pure noise and removing it step by step. When a frame's noise reaches zero it is <b>final</b>: readings that arrive later can no longer improve it.</p>
+<div style="display:flex;align-items:center;justify-content:center;gap:40px;background:#F1EEE6;padding:24px;border-radius:16px">
+<img src="/_blob/4e88dd2ef231d0ee85fabf55ac613d30" alt="x_{t+1} = f(x_t) + eta_t, y_t = x_t[O_t] + r epsilon_t" style="width:620px;height:42px;object-fit:contain">
+<p style="font-size:26px;color:#3D4756">state x evolves by f · sensors see cells O<sub>t</sub> with noise r</p>
+</div>
+<div style="display:flex;flex-direction:column">
+<div style="display:flex;align-items:baseline;gap:32px;padding:14px 0;border-bottom:1px solid #D9D4C7">
+<p style="width:260px;font-size:34px;font-weight:700">Filtering</p>
+<p style="flex:1;font-size:28px;line-height:1.35;color:#3D4756">Finalise each frame as soon as it arrives. Cheap, but it never uses later readings, so errors build up.</p>
+</div>
+<div style="display:flex;align-items:baseline;gap:32px;padding:14px 0;border-bottom:1px solid #D9D4C7">
+<p style="width:260px;font-size:34px;font-weight:700">Smoothing</p>
+<p style="flex:1;font-size:28px;line-height:1.35;color:#3D4756">Redo the last W frames from scratch at every step. Uses every reading, but costs about W times more.</p>
+</div>
+<div style="display:flex;align-items:baseline;gap:32px;padding:14px 0">
+<p style="width:260px;font-size:34px;font-weight:700">Fixed lag</p>
+<p style="flex:1;font-size:28px;line-height:1.35;color:#3D4756">Keep every frame open for exactly L steps. A middle ground, but one hand-picked L for every cell and every situation.</p>
+</div>
+</div>
+<p style="position:absolute;left:128px;bottom:64px;width:1664px;font-size:24px;color:#6B7280">2</p>
+<aside>Filtering estimates each frame from readings up to now; smoothing re-estimates a window of recent frames using everything seen so far; fixed lag finalises frame t − L at time t. Diffusion Forcing and Rolling Diffusion are examples of fixed-lag schedules. Our question: can each cell decide for itself how long to stay open?</aside>
+</section>

@@ -1,0 +1,58 @@
+<section id="floatwin" data-transition="fade" style="background:#FBFBF8;color:#14213D;font-family:'Times New Roman', Times, serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:22px">
+<div style="display:flex;flex-direction:column;gap:12px">
+<p style="font-size:26px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:#B4561A">Results · Do the clocks help if cells can finish one by one?</p>
+<h2 style="font-size:72px;font-weight:700;line-height:1.1">Now clocks win on the Swath pattern</h2>
+</div>
+<p style="font-size:28px;line-height:1.4;color:#3D4756">Now a frame stays until all its cells are final, and the denoiser only works on cells that are still open, so every method costs the same. The question becomes: at the same waiting time, who has lower error?</p>
+<div style="display:flex;gap:48px;align-items:flex-start">
+<svg aria-label="Swath pattern: RMSE against mean per-cell latency. The clocks curve (B = 4, epsilon from 1 down to 0.001) reaches RMSE 0.424 at latency 8.3, where the deadline schedule gives 0.474 and fixed lag about 0.527. The exact smoother is 0.399." width="880" height="528" viewBox="0 0 1000 600" font-family="Times New Roman, Times, serif">
+<text x="100" y="22" font-size="28" font-weight="700" fill="#6B7280">Swath pattern · lower and further left is better</text>
+<g stroke="#E1E4EA" stroke-width="2">
+<line x1="100" y1="440" x2="960" y2="440"/><line x1="100" y1="340" x2="960" y2="340"/><line x1="100" y1="240" x2="960" y2="240"/><line x1="100" y1="140" x2="960" y2="140"/><line x1="100" y1="40" x2="960" y2="40"/>
+</g>
+<g font-size="24" fill="#6B7280" text-anchor="end">
+<text x="88" y="448">0.40</text><text x="88" y="348">0.45</text><text x="88" y="248">0.50</text><text x="88" y="148">0.55</text><text x="88" y="48">0.60</text>
+</g>
+<g font-size="24" fill="#6B7280" text-anchor="middle">
+<text x="100" y="512">0</text><text x="386.7" y="512">5</text><text x="673.3" y="512">10</text><text x="960" y="512">15</text>
+<text x="530" y="556">average wait until a cell is final (steps)</text>
+</g>
+<line x1="100" y1="442" x2="960" y2="442" stroke="#6B7280" stroke-width="2" stroke-dasharray="8 8"/>
+<text x="955" y="470" font-size="24" fill="#6B7280" text-anchor="end">exact smoother 0.399</text>
+<polyline fill="none" stroke="#2B6CB0" stroke-width="3" points="100,72 157.3,78 214.7,112 329.3,140 501.3,178 673.3,198 902.7,248"/>
+<g fill="#2B6CB0" stroke="#FBFBF8" stroke-width="2">
+<circle cx="100" cy="72" r="7"/><circle cx="157.3" cy="78" r="7"/><circle cx="214.7" cy="112" r="7"/><circle cx="329.3" cy="140" r="7"/><circle cx="501.3" cy="178" r="7"/><circle cx="673.3" cy="198" r="7"/><circle cx="902.7" cy="248" r="7"/>
+</g>
+<text x="902.7" y="226" font-size="26" fill="#14213D" text-anchor="middle">Fixed lag</text>
+<polyline fill="none" stroke="#B4561A" stroke-width="3" points="214.7,72 329.3,140 501.3,260 673.3,338 960,420"/>
+<g fill="#B4561A" stroke="#FBFBF8" stroke-width="2">
+<circle cx="214.7" cy="72" r="7"/><circle cx="329.3" cy="140" r="7"/><circle cx="501.3" cy="260" r="7"/><circle cx="673.3" cy="338" r="7"/><circle cx="960" cy="420" r="7"/>
+</g>
+<text x="700" y="320" font-size="26" fill="#14213D">Wait, then descend</text><text x="700" y="346" font-size="22" fill="#6B7280">(no clocks)</text>
+<polyline fill="none" stroke="#6B46C1" stroke-width="3" points="265.1,114 291.5,128 412.5,178 479.5,236 518.5,316 548.9,362 574.1,392"/>
+<g fill="#6B46C1" stroke="#FBFBF8" stroke-width="2">
+<circle cx="265.1" cy="114" r="7"/><circle cx="291.5" cy="128" r="7"/><circle cx="412.5" cy="178" r="7"/><circle cx="479.5" cy="236" r="7"/><circle cx="518.5" cy="316" r="7"/><circle cx="548.9" cy="362" r="7"/><circle cx="574.1" cy="392" r="9"/>
+</g>
+<text x="300" y="400" font-size="26" fill="#14213D">With clocks (Rule 2)</text>
+<text x="300" y="428" font-size="22" fill="#6B7280">from ε = 1 down to ε = 0.001</text>
+<line x1="590" y1="293" x2="590" y2="388" stroke="#14213D" stroke-width="2"/>
+<line x1="582" y1="293" x2="598" y2="293" stroke="#14213D" stroke-width="2"/>
+<line x1="582" y1="388" x2="598" y2="388" stroke="#14213D" stroke-width="2"/>
+<text x="606" y="398" font-size="28" font-weight="700" fill="#14213D">−10%</text>
+</svg>
+<div style="flex:1;display:flex;flex-direction:column;gap:20px;background:#F1EEE6;padding:36px;border-radius:16px">
+<p style="font-size:28px;font-weight:700;color:#6B7280">Error at the same waiting time</p>
+<table style="font-size:28px;width:100%;border-collapse:collapse">
+<tr><th style="text-align:left;padding:8px 0;border-bottom:2px solid #14213D">Pattern</th><th style="text-align:right;padding:8px 0;border-bottom:2px solid #14213D">wait</th><th style="text-align:right;padding:8px 0;border-bottom:2px solid #14213D">with</th><th style="text-align:right;padding:8px 0;border-bottom:2px solid #14213D">without</th></tr>
+<tr><td style="padding:8px 0;border-bottom:1px solid #D9D4C7">Regular</td><td style="text-align:right;padding:8px 0;border-bottom:1px solid #D9D4C7">11.0</td><td style="text-align:right;padding:8px 0;border-bottom:1px solid #D9D4C7">0.256</td><td style="text-align:right;padding:8px 0;border-bottom:1px solid #D9D4C7">0.256</td></tr>
+<tr><td style="padding:8px 0;border-bottom:1px solid #D9D4C7">Gaps</td><td style="text-align:right;padding:8px 0;border-bottom:1px solid #D9D4C7">12.5</td><td style="text-align:right;padding:8px 0;border-bottom:1px solid #D9D4C7">0.362</td><td style="text-align:right;padding:8px 0;border-bottom:1px solid #D9D4C7">0.362</td></tr>
+<tr><td style="padding:8px 0;border-bottom:1px solid #D9D4C7">Bursts</td><td style="text-align:right;padding:8px 0;border-bottom:1px solid #D9D4C7">10.4</td><td style="text-align:right;padding:8px 0;border-bottom:1px solid #D9D4C7">0.304</td><td style="text-align:right;padding:8px 0;border-bottom:1px solid #D9D4C7">0.307</td></tr>
+<tr><td style="padding:8px 0;border-bottom:1px solid #D9D4C7">Uneven</td><td style="text-align:right;padding:8px 0;border-bottom:1px solid #D9D4C7">10.9</td><td style="text-align:right;padding:8px 0;border-bottom:1px solid #D9D4C7">0.302</td><td style="text-align:right;padding:8px 0;border-bottom:1px solid #D9D4C7">0.305</td></tr>
+<tr><td style="padding:8px 0;font-weight:700;color:#6B46C1">Swath</td><td style="text-align:right;padding:8px 0;font-weight:700">8.3</td><td style="text-align:right;padding:8px 0;font-weight:700;color:#6B46C1">0.424</td><td style="text-align:right;padding:8px 0;font-weight:700">0.474</td></tr>
+</table>
+<p style="font-size:26px;line-height:1.4;color:#3D4756"><b>Why Swath:</b> the sensor band moves predictably, so Rule 2 knows which cells will be measured soon and keeps only those open. Elsewhere all cells look alike, and clocks tie.</p>
+</div>
+</div>
+<p style="position:absolute;left:128px;bottom:64px;width:1664px;font-size:24px;color:#6B7280">17 · Catch: if the denoiser must process whole frames, the Swath win costs about twice the compute (60 vs. 28 per step) · simple linear model, 10 runs</p>
+<aside>Here the window floats instead of forcing a commit at age 7: a frame leaves only when all its cells reach sigma = 0, up to 16 frames. If the denoiser only works on cells that are still noisy, every method does the same work per cell, about 15.4 noise levels per step, so the fair comparison is error against latency. The chart shows Swath. Blue is fixed lag at L = 0 to 15, orange is the deadline schedule with clocks off at D = 2 to 15, purple is the clocks with B = 4 as epsilon goes from 1 down to 0.001. At latency 8.3 the clocks reach 0.424, against 0.474 for the deadline schedule and about 0.527 for lag: 10% and 20% lower. On the other four patterns the clocks tie the deadline schedule within 1%. The win comes from the moving sensor band: Rule 2 can see which cells will be covered soon and keeps only those open. The catch is whole-frame compute: open cells keep their frames in the window, so the Swath point costs 60 per step against 28. Settings: B = 4, epsilon = 0.001, uncertainty about ±0.004, window holds at most 16 frames. Latency here is the mean; some clock cells stay open up to 15 steps.</aside>
+</section>

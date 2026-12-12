@@ -1,0 +1,14 @@
+<section id="tier2" data-transition="fade" style="background:#FBFBF8;color:#14213D;font-family:'Times New Roman', Times, serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:40px">
+<div style="display:flex;flex-direction:column;gap:12px">
+<p style="font-size:26px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:#B4561A">Step 2 · Lorenz-96</p>
+<h2 style="font-size:72px;font-weight:700;line-height:1.1">Chaos and a learned model</h2>
+</div>
+<div style="display:flex;flex-direction:column;align-items:center;gap:32px;background:#F8EDE3;padding:48px;border-radius:16px">
+<img src="/_blob/72d78e1c5362ea69d76cb5e8e57fd17c" alt="dx_k/dt = (x_{k+1} − x_{k−2}) x_{k−1} − x_k + F, K = 40, F = 8" style="width:916px;height:48px;object-fit:contain">
+<img src="/_blob/4a211016715b71a648c717ebbb6be496" alt="L(theta) = E || lambda(sigma) ∘ (D_theta(x + sigma ∘ xi, sigma) − x) ||^2" style="width:797px;height:71px;object-fit:contain">
+<img src="/_blob/81aa9c900767170324692c776b72bf15" alt="sigma in R^{K×W}: one noise level per variable and frame" style="width:753px;height:47px;object-fit:contain">
+</div>
+<p style="font-size:32px;text-align:center;color:#3D4756">2,000 training trajectories · W = 8 frames · M = 100 ensemble · truth: large ensemble smoother</p>
+<p style="position:absolute;left:128px;bottom:64px;width:1664px;font-size:24px;color:#6B7280">9</p>
+<aside>Lorenz-96 is a standard chaotic test system from weather research: small errors grow, so committing too early really hurts. Training noise maps mimic inference: per-frame clocks plus sparse low-noise sensor cells. lambda(sigma) is the usual EDM loss weight.</aside>
+</section>

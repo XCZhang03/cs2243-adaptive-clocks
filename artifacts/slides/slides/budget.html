@@ -1,0 +1,14 @@
+<section id="budget" data-transition="fade" style="background:#FBFBF8;color:#14213D;font-family:'Times New Roman', Times, serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:30px">
+<div style="display:flex;flex-direction:column;gap:12px">
+<p style="font-size:26px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:#B4561A">Results · Setup</p>
+<h2 style="font-size:72px;font-weight:700;line-height:1.1">A speed limit keeps compute fixed</h2>
+</div>
+<p style="font-size:30px;line-height:1.4;color:#3D4756">Noise is lowered along a ladder of 16 levels. Left alone, Rule 2 can hold many cells open and then must drop them all at once, which makes compute spike. So we add two limits: each step a cell may move down at most <b>B</b> levels, and it must reach zero before its frame leaves the 8-frame window (the <b>deadline</b>).</p>
+<div style="display:flex;flex-direction:column;align-items:center;gap:20px;background:#F1EEE6;padding:32px;border-radius:16px">
+<img src="/_blob/1f969eb338d3a56aec70a2b15f787702" alt="l_i ← max(min(l_i*, l_i + B), l_i, S−1−B(W−1−k)) where the last term is the deadline" style="width:940px;height:133px;object-fit:contain">
+<p style="font-size:26px;color:#3D4756">ℓ = position on the ladder (0 = pure noise, 15 = final) · ℓ* = where Rule 2 wants it · k = frame's age · W = 8 frames</p>
+</div>
+<p style="font-size:30px;line-height:1.4;color:#3D4756">The denoiser works on whole frames, so compute per step is at most B × W. <b>B = 2</b> costs 16, the same as filtering. <b>B = 3</b> costs 24, the same as fixed lag 7. This lets us compare methods at equal compute.</p>
+<p style="position:absolute;left:128px;bottom:64px;width:1664px;font-size:24px;color:#6B7280">13</p>
+<aside>l is the index on the 16-level noise grid, 0 = most noise, 15 = sigma 0. k is the frame's age in the window. The rule takes Rule 2's target level, caps the move at B levels, never moves backwards, and forces the cell down fast enough to hit sigma = 0 at the window edge.</aside>
+</section>

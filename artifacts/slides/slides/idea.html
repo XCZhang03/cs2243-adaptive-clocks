@@ -1,0 +1,27 @@
+<section id="idea" data-transition="fade" style="background:#FBFBF8;color:#14213D;font-family:'Times New Roman', Times, serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:32px">
+<div style="display:flex;flex-direction:column;gap:12px">
+<p style="font-size:26px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:#B4561A">Our idea</p>
+<h2 style="font-size:72px;font-weight:700;line-height:1.1">Every cell gets its own noise level</h2>
+</div>
+<div style="display:flex;align-items:center;justify-content:center;gap:40px">
+<img src="/_blob/a14352afb09319a10020d0d7c3cf9eb3" alt="z_i = x_i + sigma_i xi_i, xi_i ~ N(0,1)" style="width:520px;height:44px;object-fit:contain">
+<p style="font-size:28px;line-height:1.35;color:#3D4756;width:760px">Cell i is stored as its true value plus noise of size σ<sub>i</sub>. Large σ<sub>i</sub>: still open to change. σ<sub>i</sub> = 0: final. We call σ<sub>i</sub> the cell's <b>clock</b>.</p>
+</div>
+<div style="display:flex;gap:32px">
+<div style="flex:1;display:flex;flex-direction:column;gap:22px;background:#FFFFFF;padding:40px;border:1px solid #E1E4EA;border-top:6px solid #2B6CB0;border-radius:16px">
+<h3 style="font-size:36px;font-weight:700;color:#2B6CB0">Rule 1 · A reading is a less-noisy cell</h3>
+<p style="font-size:27px;line-height:1.4;color:#3D4756">A sensor reading with noise r looks exactly like the cell at noise level r, so we drop it straight in. No extra guidance is needed.</p>
+<img src="/_blob/fa40acf8c5ab1ac1cad6539605693f1e" alt="y_i = x_i + r epsilon ⇒ z_i ← y_i, sigma_i ← r" style="width:506px;height:32px;object-fit:contain">
+<p style="font-size:27px;line-height:1.4;color:#3D4756">If the cell is already more certain than the reading, we merge the two:</p>
+<img src="/_blob/28e877338d1f35b4386a1a6fdcb5834a" alt="if sigma_i &lt; r: sigma_i^-2 ← sigma_i^-2 + r^-2" style="width:409px;height:44px;object-fit:contain">
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:22px;background:#FFFFFF;padding:40px;border:1px solid #E1E4EA;border-top:6px solid #B4561A;border-radius:16px">
+<h3 style="font-size:36px;font-weight:700;color:#B4561A">Rule 2 · Stay open while news is coming</h3>
+<p style="font-size:27px;line-height:1.4;color:#3D4756">Before lowering a cell's noise, ask: could the readings in the next H steps still change this cell? If yes, keep its noise at least σ*. If not, let it become final.</p>
+<img src="/_blob/0a274a0038703da235244f109eb622d8" alt="sigma_i ← min(sigma_i, sigma_i*)" style="width:349px;height:57px;object-fit:contain">
+<p style="font-size:27px;line-height:1.4;color:#3D4756">σ* is the lowest noise that still lets future readings move the cell. The next slide shows how to compute it.</p>
+</div>
+</div>
+<p style="position:absolute;left:128px;bottom:64px;width:1664px;font-size:24px;color:#6B7280">3</p>
+<aside>Rule 1: a reading has the same distribution as the forward diffusion process at noise level r, so it can be inserted without guidance gradients. When the variable is already less noisy than r, fusing the two Gaussian estimates gives the new level. Rule 2 is what makes the clocks adaptive: each cell waits only as long as upcoming sensors are likely to tell it something.</aside>
+</section>

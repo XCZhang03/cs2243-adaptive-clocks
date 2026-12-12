@@ -1,0 +1,35 @@
+<section id="scorecard" data-transition="fade" style="background:#14213D;color:#F3F1EA;font-family:'Times New Roman', Times, serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:40px">
+<div style="display:flex;flex-direction:column;gap:12px">
+<p style="font-size:26px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:#E39A4B">Scorecard</p>
+<h2 style="font-size:72px;font-weight:700;line-height:1.1">How we did against our goals</h2>
+</div>
+<div style="display:flex;gap:32px">
+<div style="flex:1;display:flex;flex-direction:column;gap:18px;background:#1E2D4F;padding:40px;border-radius:16px">
+<div style="display:flex;justify-content:space-between;align-items:center"><h3 style="font-size:38px;font-weight:700">Accurate</h3><p style="font-size:28px;font-weight:700;color:#E39A4B">Mostly</p></div>
+<p style="font-size:24px;color:#8C9AB5">Goal: within 10% of smoothing</p>
+<hr style="border-top:1px solid #3A4A6E">
+<p style="font-size:26px;line-height:1.4;color:#F3F1EA">Within 2–10% of redoing the whole window, in every case.</p>
+<p style="font-size:26px;line-height:1.4;color:#C9D3E3">7–24% above the exact best answer, which also sees readings that arrive later.</p>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:18px;background:#1E2D4F;padding:40px;border-radius:16px">
+<div style="display:flex;justify-content:space-between;align-items:center"><h3 style="font-size:38px;font-weight:700">Cheap</h3><p style="font-size:28px;font-weight:700;color:#E39A4B">Partly</p></div>
+<p style="font-size:24px;color:#8C9AB5">Goal: the compute of filtering</p>
+<hr style="border-top:1px solid #3A4A6E">
+<p style="font-size:26px;line-height:1.4;color:#F3F1EA">At filtering's compute, error is 1–3% below fixed lag 7.</p>
+<p style="font-size:26px;line-height:1.4;color:#C9D3E3">The full 5–10% gain needs 1.5 times filtering's compute.</p>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:18px;background:#1E2D4F;padding:40px;border-radius:16px">
+<div style="display:flex;justify-content:space-between;align-items:center"><h3 style="font-size:38px;font-weight:700">Clocks help</h3><p style="font-size:28px;font-weight:700;color:#E39A4B">On Swath</p></div>
+<p style="font-size:24px;color:#8C9AB5">Goal: one ε that works everywhere</p>
+<hr style="border-top:1px solid #3A4A6E">
+<p style="font-size:26px;line-height:1.4;color:#F3F1EA">Fixed window: clocks only give faster answers, not lower error.</p>
+<p style="font-size:26px;line-height:1.4;color:#C9D3E3">Cells finishing one by one: 10% lower error on Swath; a tie elsewhere. Real weather: 1–2% lower, or 2–6 h sooner.</p>
+</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:10px">
+<p style="font-size:30px;line-height:1.4;color:#F3F1EA"><b>Takeaway:</b> most of the gain comes from a simple rule, wait then descend fast. Per-cell clocks add value when sensors cover the map unevenly but predictably.</p>
+<p style="font-size:26px;color:#C9D3E3">Next: a sharper real-data test, the chaotic model with cells finishing one by one, then a 2-D fluid.</p>
+</div>
+<p style="position:absolute;left:128px;bottom:64px;width:1664px;font-size:24px;color:#8C9AB5">19</p>
+<aside>Top line in each card is the goal from slide 12; below the line is what we measured. Accurate and Cheap describe the wait-then-descend schedule. Accurate: within 10% of re-denoising the whole window in all ten cases, but up to 24% above the exact full smoother in the linear model, which also sees readings beyond the window. Cheap: at exactly filtering cost (B = 2) the schedule still beats lag 7 by 1 to 3% in the linear model; the 5 to 10% gain needs B = 3, which costs as much as lag 7. Clocks: in the fixed window the best epsilon is 0, which turns the clocks off. With a floating window and per-cell compute, the clocks match the schedule on four patterns and beat it by 10% at equal latency on Swath. That win costs about twice the whole-frame compute.</aside>
+</section>

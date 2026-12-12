@@ -1,0 +1,16 @@
+# backups and caches
+*.bak
+__pycache__/
+*.pyc
+.cache/
+# data, checkpoints, results live on netscratch, not in git
+*.npz
+*.pt
+*.json.gz
+scratch_dir
+# live whiteboard state (kept on the cluster only)
+board/channel/
+board/claims/
+board/.seen/
+# personal scratch
+work/

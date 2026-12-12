@@ -1,0 +1,31 @@
+<section id="patterns" data-transition="fade" style="background:#FBFBF8;color:#14213D;font-family:'Times New Roman', Times, serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:28px">
+<div style="display:flex;flex-direction:column;gap:12px">
+<p style="font-size:26px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:#B4561A">Test cases</p>
+<h2 style="font-size:72px;font-weight:700;line-height:1.1">Five sensor patterns</h2>
+</div>
+<p style="font-size:30px;line-height:1.4;color:#3D4756">Each pattern decides which cells the sensors measure at each step. Waiting only pays off when useful readings are on their way, so some patterns should favour our method and one should not.</p>
+<div style="display:flex;flex-direction:column">
+<div style="display:flex;align-items:center;gap:32px;padding:14px 0;border-bottom:1px solid #D9D4C7">
+<p style="width:180px;font-size:34px;font-weight:700">Regular</p>
+<p style="flex:1;font-size:28px;line-height:1.35;color:#3D4756">4 random cells measured every step. <b>Control case:</b> every cell expects the same news, so per-cell clocks should not help.</p>
+</div>
+<div style="display:flex;align-items:center;gap:32px;padding:14px 0;border-bottom:1px solid #D9D4C7">
+<p style="width:180px;font-size:34px;font-weight:700">Gaps</p>
+<p style="flex:1;font-size:28px;line-height:1.35;color:#3D4756">Sensors on for 4 steps, then off for 2, 4 or 8. During a gap nothing new is coming, so cells can finalise early.</p>
+</div>
+<div style="display:flex;align-items:center;gap:32px;padding:14px 0;border-bottom:1px solid #D9D4C7">
+<p style="width:180px;font-size:34px;font-weight:700">Bursts</p>
+<p style="flex:1;font-size:28px;line-height:1.35;color:#3D4756">1 cell per step, but 16 cells every 8th step. Worth waiting for the next burst.</p>
+</div>
+<div style="display:flex;align-items:center;gap:32px;padding:14px 0;border-bottom:1px solid #D9D4C7">
+<p style="width:180px;font-size:34px;font-weight:700">Uneven</p>
+<p style="flex:1;font-size:28px;line-height:1.35;color:#3D4756">One half of the grid is measured 4 times more often than the other, so the best waiting time differs between the halves.</p>
+</div>
+<div style="display:flex;align-items:center;gap:32px;padding:14px 0">
+<p style="width:180px;font-size:34px;font-weight:700">Swath</p>
+<p style="flex:1;font-size:28px;line-height:1.35;color:#3D4756">A band of 4 sensors sweeps around the grid, like a satellite track. Each cell can predict exactly when the band will pass over it next.</p>
+</div>
+</div>
+<p style="position:absolute;left:128px;bottom:64px;width:1664px;font-size:24px;color:#6B7280">10 · Numbers are for the 64-cell model; the chaotic model uses the same patterns on 40 variables</p>
+<aside>Adaptive clocks should win only when sensors are irregular, and tie on the Regular pattern. Precise definitions: Regular |O_t| = 4 random cells; Gaps |O_t| = 4 for 4 steps then 0 for G ∈ {2, 4, 8}; Bursts |O_t| = 1, but 16 when t mod 8 = 0; Uneven Pr(i ∈ O_t) is 4× higher on one half; Swath O_t = {s + 5t, …, s + 5t + 3} mod N.</aside>
+</section>

@@ -1,0 +1,22 @@
+<section id="beliefs" data-transition="fade" style="background:#FBFBF8;color:#14213D;font-family:'Times New Roman', Times, serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:40px">
+<div style="display:flex;flex-direction:column;gap:12px">
+<p style="font-size:26px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:#2B6CB0">Computing Pᶠ and Pˢ</p>
+<h2 style="font-size:72px;font-weight:700;line-height:1.1">Exact in step 1, estimated in step 2</h2>
+</div>
+<div style="display:flex;gap:32px">
+<div style="flex:1;display:flex;flex-direction:column;gap:24px;background:#FFFFFF;padding:44px;border:1px solid #E1E4EA;border-top:6px solid #2B6CB0;border-radius:16px">
+<h3 style="font-size:36px;font-weight:700;color:#2B6CB0">Linear-Gaussian · Kalman</h3>
+<img src="/_blob/d05f7882131fe753ea8f66661c921ba3" alt="Kalman filter and RTS smoother covariance recursions" style="width:548px;height:227px;object-fit:contain">
+<img src="/_blob/5e3e6816ffb3269469d92ad68df78f52" alt="Pf = diag P_{t'|t}, Ps = diag P_{t'|t+H}" style="width:562px;height:51px;object-fit:contain">
+<p style="font-size:26px;color:#6B7280">Depends only on the sensor schedule: precompute.</p>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:24px;background:#FFFFFF;padding:44px;border:1px solid #E1E4EA;border-top:6px solid #B4561A;border-radius:16px">
+<h3 style="font-size:36px;font-weight:700;color:#B4561A">Lorenz-96 · Ensemble (M ≈ 100)</h3>
+<img src="/_blob/3668edc1b004c7257ac62187b261df29" alt="ensemble variance and covariances with future sensor values" style="width:584px;height:171px;object-fit:contain">
+<img src="/_blob/90680ee9574f8eeee2066a87f4f8be8f" alt="Ps_i = Pf_i − c^T (rho ∘ C + R)^{-1} c" style="width:434px;height:55px;object-fit:contain">
+<p style="font-size:26px;color:#6B7280">ρ: localization, drops far-away sensors.</p>
+</div>
+</div>
+<p style="position:absolute;left:128px;bottom:64px;width:1664px;font-size:24px;color:#6B7280">5</p>
+<aside>Left: the Kalman filter gives the variance using readings up to t; the RTS smoother run back from t+H gives the variance with the next H steps included. Right: the ensemble Kalman version of the same variance reduction, with Gaspari–Cohn localization. Ensemble rollouts are counted in compute.</aside>
+</section>

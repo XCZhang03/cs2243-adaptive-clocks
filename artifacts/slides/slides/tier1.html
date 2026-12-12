@@ -1,0 +1,14 @@
+<section id="tier1" data-transition="fade" style="background:#FBFBF8;color:#14213D;font-family:'Times New Roman', Times, serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:40px">
+<div style="display:flex;flex-direction:column;gap:12px">
+<p style="font-size:26px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:#2B6CB0">Step 1 · Linear-Gaussian</p>
+<h2 style="font-size:72px;font-weight:700;line-height:1.1">A model we can solve exactly</h2>
+</div>
+<div style="display:flex;flex-direction:column;align-items:center;gap:32px;background:#EAF1F8;padding:48px;border-radius:16px">
+<img src="/_blob/ec530ca3498844e950600be0de280b07" alt="x_{t+1} = A x_t + w_t, A = 0.97 S (I + kappa Delta), w_t ~ N(0, Q)" style="width:1016px;height:48px;object-fit:contain">
+<img src="/_blob/2ba03d90422d09504cbaa88f1a77d9ac" alt="y_t = x_t[O_t] + r epsilon_t, |O_t| ≈ 4, r = 0.1" style="width:718px;height:49px;object-fit:contain">
+<img src="/_blob/fd3195f481827a992d6e17a9ee2647cd" alt="D(z) = mu + Sigma (Sigma + diag sigma^2)^{-1} (z − mu)" style="width:668px;height:58px;object-fit:contain">
+</div>
+<p style="font-size:32px;text-align:center;color:#3D4756">N = 64 cells on a ring · κ = 0.1 · exact denoiser, no training · truth: Kalman smoother</p>
+<p style="position:absolute;left:128px;bottom:64px;width:1664px;font-size:24px;color:#6B7280">8</p>
+<aside>S shifts values one cell per step, so a sensor H steps ahead informs a cell upstream today. Q is a squared-exponential kernel with length 4 cells, scaled so the stationary standard deviation is 1. Because the denoiser is exact, any gap between methods comes from the schedule.</aside>
+</section>

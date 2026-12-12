@@ -1,0 +1,28 @@
+<section id="epsresult" data-transition="fade" style="background:#FBFBF8;color:#14213D;font-family:'Times New Roman', Times, serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:28px">
+<div style="display:flex;flex-direction:column;gap:12px">
+<p style="font-size:26px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:#B4561A">Results · Do the per-cell clocks help? (fixed window)</p>
+<h2 style="font-size:72px;font-weight:700;line-height:1.1">Clocks give faster answers, not better ones</h2>
+</div>
+<p style="font-size:29px;line-height:1.4;color:#3D4756">We compared the schedule with Rule 2 switched off (ε = 0) and on (ε &gt; 0). Switching it on lets some cells become final sooner (lower <b>latency</b>, in steps), but never lowers the error.</p>
+<div style="display:flex;gap:48px;align-items:flex-start">
+<div style="flex:1;display:flex;flex-direction:column;gap:12px">
+<table style="font-size:28px;width:100%;border-collapse:collapse">
+<tr><th style="text-align:left;padding:8px 0;border-bottom:2px solid #14213D">Rule 2 setting</th><th style="text-align:right;padding:8px 0;border-bottom:2px solid #14213D">Swath error</th><th style="text-align:right;padding:8px 0;border-bottom:2px solid #14213D">wait</th><th style="text-align:right;padding:8px 0;border-bottom:2px solid #14213D">Gaps error</th><th style="text-align:right;padding:8px 0;border-bottom:2px solid #14213D">wait</th></tr>
+<tr><td style="padding:8px 0;border-bottom:1px solid #D9D4C7">off (ε = 0)</td><td style="text-align:right;padding:8px 0;border-bottom:1px solid #D9D4C7">0.477</td><td style="text-align:right;padding:8px 0;border-bottom:1px solid #D9D4C7">7.0</td><td style="text-align:right;padding:8px 0;border-bottom:1px solid #D9D4C7">0.389</td><td style="text-align:right;padding:8px 0;border-bottom:1px solid #D9D4C7">7.0</td></tr>
+<tr><td style="padding:8px 0;border-bottom:1px solid #D9D4C7;font-weight:700;color:#B4561A">on, ε = 0.001</td><td style="text-align:right;padding:8px 0;border-bottom:1px solid #D9D4C7">0.478</td><td style="text-align:right;padding:8px 0;border-bottom:1px solid #D9D4C7;font-weight:700;color:#B4561A">5.9</td><td style="text-align:right;padding:8px 0;border-bottom:1px solid #D9D4C7">0.390</td><td style="text-align:right;padding:8px 0;border-bottom:1px solid #D9D4C7">6.9</td></tr>
+<tr><td style="padding:8px 0;border-bottom:1px solid #D9D4C7">on, ε = 0.01</td><td style="text-align:right;padding:8px 0;border-bottom:1px solid #D9D4C7">0.489</td><td style="text-align:right;padding:8px 0;border-bottom:1px solid #D9D4C7">5.6</td><td style="text-align:right;padding:8px 0;border-bottom:1px solid #D9D4C7">0.398</td><td style="text-align:right;padding:8px 0;border-bottom:1px solid #D9D4C7">6.6</td></tr>
+<tr><td style="padding:8px 0;color:#2B6CB0">fixed lag 7</td><td style="text-align:right;padding:8px 0;color:#2B6CB0">0.536</td><td style="text-align:right;padding:8px 0;color:#2B6CB0">7.0</td><td style="text-align:right;padding:8px 0;color:#2B6CB0">0.428</td><td style="text-align:right;padding:8px 0;color:#2B6CB0">7.0</td></tr>
+</table>
+<p style="font-size:24px;color:#6B7280">Simple linear model · Swath with B = 4, Gaps with B = 3</p>
+</div>
+<div style="width:560px;display:flex;flex-direction:column;gap:16px;background:#F1EEE6;padding:36px;border-radius:16px">
+<h3 style="font-size:32px;font-weight:700">Checked carefully</h3>
+<p style="font-size:27px;line-height:1.4;color:#3D4756">Same data and same random seeds for every setting, 10 runs each. Across all 5 patterns, switching Rule 2 on changes the error by at most ±0.002. Larger ε is worse.</p>
+</div>
+</div>
+<div style="background:#EAF1F8;padding:24px 32px;border-radius:16px">
+<p style="font-size:28px;line-height:1.4;color:#3D4756"><b>Why:</b> here the denoiser always processes whole frames, so a step costs as much as its slowest cell, and finishing some cells early saves nothing. Meanwhile, waiting never hurts an exact denoiser. So early finishing can only lose accuracy.</p>
+</div>
+<p style="position:absolute;left:128px;bottom:64px;width:1664px;font-size:24px;color:#6B7280">16 · "Fixed window": every frame is final within 8 steps of arriving</p>
+<aside>We turned the per-variable clocks off: with epsilon = 0 no cell ever commits early, and only the deadline moves cells. Clocks-off matched or beat every epsilon on all five patterns and all three step limits, so the accuracy gain on slide 14 is the schedule shape, not Rule 2. What Rule 2 does buy is earlier answers: on Swath with B = 4, epsilon = 0.001 lowers average per-cell latency from 7.0 to 5.9 steps for +0.0007 RMSE. Formally cost_t = W · max over cells of levels fallen at t. Without the step limit, the same error costs 72 to 128 per step instead of 24. The next slide relaxes the fixed window.</aside>
+</section>

@@ -1,0 +1,58 @@
+p_model	14213D	x_{t+1} = f(x_t) + \eta_t, \qquad y_t = x_t[\mathcal{O}_t] + r\,\epsilon_t
+p_filter	14213D	p\,(x_t \mid y_{\le t})
+p_smooth	14213D	p\,(x_{t-W:t} \mid y_{\le t}) \ \text{redone every } t
+p_lag	14213D	p\,(x_{t-L} \mid y_{\le t})
+i_state	14213D	z_i = x_i + \sigma_i\,\xi_i, \qquad \xi_i \sim \mathcal{N}(0,1)
+i_rule1	2B6CB0	y_i = x_i + r\epsilon \;\Rightarrow\; z_i \leftarrow y_i,\ \ \sigma_i \leftarrow r
+i_fuse	14213D	\text{if } \sigma_i < r: \quad \sigma_i^{-2} \leftarrow \sigma_i^{-2} + r^{-2}
+i_rule2	B4561A	\sigma_i \leftarrow \min(\sigma_i,\ \sigma_i^{\star})
+r_mi	F3F1EA	I\big(x_{i,\sigma};\, y_{t+1:t+H} \,\big|\, y_{\le t}\big) = \frac{1}{2}\log\frac{P^f_i+\sigma^2}{P^s_i+\sigma^2} \;\le\; \varepsilon
+r_sigma	E39A4B	\Longrightarrow\quad \sigma_i^{\star 2} = \max\Big(0,\ \frac{P^f_i - e^{2\varepsilon}P^s_i}{e^{2\varepsilon}-1}\Big)
+r_defs	C9D3E3	P^f_i = \mathrm{Var}(x_i \mid y_{\le t}), \qquad P^s_i = \mathrm{Var}(x_i \mid y_{\le t+H})
+r_cases	C9D3E3	P^f \approx P^s \Rightarrow \sigma^{\star} = 0 \ \ (\text{commit}), \qquad P^f \gg P^s \Rightarrow \sigma^{\star} \text{ large} \ \ (\text{wait})
+b_kalman	14213D	\begin{aligned} K_t &= P_{t|t-1}H_t^{\top}\,(H_t P_{t|t-1} H_t^{\top} + R)^{-1}\\ P_{t|t} &= (I - K_t H_t)\,P_{t|t-1}\\ G_t &= P_{t|t}\,A^{\top} P_{t+1|t}^{-1}\\ P_{t|s} &= P_{t|t} + G_t\,(P_{t+1|s}-P_{t+1|t})\,G_t^{\top} \end{aligned}
+b_kres	2B6CB0	P^f = \operatorname{diag} P_{t'|t}, \qquad P^s = \operatorname{diag} P_{t'|t+H}
+b_ens	14213D	\begin{aligned} P^f_i &= \tfrac{1}{M-1}\textstyle\sum_{m}\big(x_i^{(m)}-\bar{x}_i\big)^2\\ Y^{(m)} &= \text{future sensor values of rollout } m\\ c &= \mathrm{Cov}_m(x_i, Y), \quad C = \mathrm{Cov}_m(Y) \end{aligned}
+b_eres	B4561A	P^s_i = P^f_i - c^{\top}(\rho \circ C + R)^{-1}\,c
+e_main	14213D	1 - \frac{P^s+\sigma^2}{P^f+\sigma^2} \;\le\; 1 - e^{-2\varepsilon} \;\approx\; 2\varepsilon
+e_sweep	14213D	\varepsilon \in \{10^{-3},\ 3{\cdot}10^{-3},\ 10^{-2},\ \dots,\ 1\}
+e_pick	14213D	\varepsilon^{\star} = \text{knee of } \mathrm{RMSE}(\varepsilon) \text{ vs. } \mathrm{latency}(\varepsilon)
+e_freeze	14213D	\varepsilon^{\star} \text{ tuned on Regular, reused on every pattern}
+e_limits	14213D	\varepsilon \to 0:\ \text{smoothing} \qquad\qquad \varepsilon \to \infty:\ \text{filtering}
+t_dyn	14213D	x_{t+1} = A\,x_t + w_t, \quad A = 0.97\,S\,(I + \kappa\Delta), \quad w_t \sim \mathcal{N}(0, Q)
+t_obs	14213D	y_t = x_t[\mathcal{O}_t] + r\,\epsilon_t, \quad |\mathcal{O}_t| \approx 4, \quad r = 0.1
+t_den	2B6CB0	D(z) = \mu + \Sigma\,(\Sigma + \operatorname{diag}\sigma^2)^{-1}(z - \mu)
+u_l96	14213D	\dot{x}_k = (x_{k+1} - x_{k-2})\,x_{k-1} - x_k + F, \quad K = 40, \ F = 8
+u_loss	14213D	\mathcal{L}(\theta) = \mathbb{E}\,\big\|\lambda(\sigma) \circ \big(D_\theta(x + \sigma \circ \xi,\ \sigma) - x\big)\big\|^2
+u_sig	B4561A	\sigma \in \mathbb{R}^{K \times W}: \ \text{one noise level per variable and frame}
+pa_reg	14213D	|\mathcal{O}_t| = 4, \ \text{random cells}
+pa_gap	14213D	|\mathcal{O}_t| = 4 \text{ for 4 steps, then } 0 \text{ for } G \in \{2,4,8\}
+pa_bur	14213D	|\mathcal{O}_t| = 1, \ \text{but } 16 \text{ if } t \bmod 8 = 0
+pa_une	14213D	\Pr(i \in \mathcal{O}_t) \text{ is } 4\times \text{ higher on one half}
+pa_swa	14213D	\mathcal{O}_t = \{s+5t, \dots, s+5t+3\} \bmod N
+m_filter	14213D	\sigma = 0 \ \text{at}\ k = 0
+m_lag	14213D	\sigma = \sigma_{\mathrm{grid}}\big[\tfrac{k+1}{L+1}\big]
+m_resm	14213D	\sigma = \infty, \ \text{window redone each step}
+m_ada	B4561A	\sigma_i \leftarrow \min(\sigma_i,\ \sigma_i^{\star})
+m_metrics	14213D	\begin{aligned} \mathrm{RMSE} &= \sqrt{\tfrac{1}{T}\textstyle\sum_t \|\hat{x}_t - x_t\|^2}\\ \mathrm{CRPS} &= \mathbb{E}|X - x| - \tfrac{1}{2}\,\mathbb{E}|X - X'|\\ \text{latency} &= t_{\text{commit}} - t\\ \text{compute} &= \textstyle\sum \text{calls} \times \text{live frames} \end{aligned}
+c_acc	C9D3E3	\mathrm{RMSE}_{\text{ada}} \le 1.1\,\mathrm{RMSE}_{\text{smooth}}
+c_cheap	C9D3E3	\mathrm{Comp}_{\text{ada}} \approx \mathrm{Comp}_{\text{filter}}
+c_one	C9D3E3	\text{one } \varepsilon^{\star} \ \text{ vs. } \ L^{\star}(\text{pattern})
+rm_1	3D4756	\text{exact } D(z),\ P^f,\ P^s
+rm_2	3D4756	\text{learned } D_\theta,\ \text{ensemble } P^f, P^s
+q_budget	14213D	\ell_i \;\leftarrow\; \max\Big(\min\big(\ell_i^{*},\ \ell_i + B\big),\ \ \ell_i,\ \ \underbrace{S-1-B\,(W-1-k)}_{\text{deadline}}\Big)
+q_defs	14213D	\sigma_i = \sigma_{\text{grid}}[\ell_i], \qquad \ell_i^{*} = \text{level of } \sigma_i^{*}, \qquad S = 16,\ \ W = 8
+q_cost	14213D	\text{cost per step} \le B\,W: \qquad B=2 \Rightarrow 16\ (=\text{filter}), \qquad B=3 \Rightarrow 24\ (=\text{lag } 7)
+q_noise	14213D	x_{t+1} = f(x_t) + \eta_t, \qquad \eta_t \sim \mathcal{N}(0,\ 0.3^2 I)
+q_det	14213D	\eta_t = 0 \;\Rightarrow\; \mathrm{RMSE} \approx 3.6\ \ (\text{climatology}) \text{ for every method}
+q_nolim	14213D	\text{no limit:}\ \ \text{cost} \approx 72\text{--}128 \text{ per step} \quad (\text{vs. } 24)
+q_eps0	14213D	\varepsilon \to 0: \ \ \ell_i \text{ waits for the deadline, then falls } B \text{ levels per step}
+q_acc1	F3F1EA	\mathrm{RMSE}_{\text{ada}} \,/\, \mathrm{RMSE}_{\text{redo}} \in [1.02,\ 1.10]
+q_acc2	F3F1EA	\mathrm{RMSE}_{\text{ada}} \,/\, \mathrm{RMSE}_{\text{RTS}} \in [1.07,\ 1.24]
+q_chp1	F3F1EA	B = 2: \ \mathrm{Comp} = 16 = \mathrm{Comp}_{\text{filter}}
+q_chp2	F3F1EA	\mathrm{RMSE} \ {-1}\text{ to }{-3}\% \ \text{vs. lag } 7
+q_one	F3F1EA	\varepsilon^{*} \in [10^{-3},\ 10^{-2}] \ \text{in all 10 cases}
+q_costmax	14213D	\text{cost}_t = W \cdot \max_i\,\big(\text{levels cell } i \text{ falls at } t\big) \;\Rightarrow\; \text{early commits save nothing}
+q_paired	14213D	\mathrm{RMSE}_{\varepsilon=0.001} - \mathrm{RMSE}_{\varepsilon=0} \in [-0.002,\ +0.002]
+q_eps0c	F3F1EA	\varepsilon^{*} = 0 \ \ (\text{clocks off})
+q_latc	F3F1EA	\text{latency } 7.0 \to 5.9, \ \ \Delta\mathrm{RMSE} = +0.0007
