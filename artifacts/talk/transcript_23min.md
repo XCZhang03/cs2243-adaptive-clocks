@@ -1,6 +1,6 @@
 # Adaptive Diffusion Clocks: talk transcript (about 23 minutes)
 
-Matches the 26-slide Claude Slides deck. Three speakers: Speaker 1 covers motivation and method (slides 1–12, about 10 minutes), Speaker 2 the experimental design and test beds (slides 13–18, about 5 minutes), Speaker 3 the results and conclusion (slides 19–26, about 8 minutes). Timings assume about 140 words per minute.
+Matches the 26-slide Claude Slides deck. Three speakers: Speaker 1 covers motivation and method (slides 1–12, about 10 minutes), Speaker 2 the experimental design and test beds (slides 13–18, about 5 minutes), Speaker 3 the results and conclusion (slides 19–26, about 8 minutes). Timings assume about 150 words per minute (3,400 words in total).
 
 ---
 
