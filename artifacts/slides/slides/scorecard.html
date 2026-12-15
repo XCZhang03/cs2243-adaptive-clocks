@@ -19,17 +19,17 @@
 <p style="font-size:26px;line-height:1.4;color:#C9D3E3">The full 5–10% gain needs 1.5 times filtering's compute.</p>
 </div>
 <div style="flex:1;display:flex;flex-direction:column;gap:18px;background:#1E2D4F;padding:40px;border-radius:16px">
-<div style="display:flex;justify-content:space-between;align-items:center"><h3 style="font-size:38px;font-weight:700">Clocks help</h3><p style="font-size:28px;font-weight:700;color:#E39A4B">On Swath</p></div>
+<div style="display:flex;justify-content:space-between;align-items:center"><h3 style="font-size:38px;font-weight:700">Clocks help</h3><p style="font-size:28px;font-weight:700;color:#E39A4B">When predictable</p></div>
 <p style="font-size:24px;color:#8C9AB5">Goal: one ε that works everywhere</p>
 <hr style="border-top:1px solid #3A4A6E">
 <p style="font-size:26px;line-height:1.4;color:#F3F1EA">Fixed window: clocks only give faster answers, not lower error.</p>
-<p style="font-size:26px;line-height:1.4;color:#C9D3E3">Cells finishing one by one: 10% lower error on Swath; a tie elsewhere. Real weather: 1–2% lower, or 2–6 h sooner.</p>
+<p style="font-size:26px;line-height:1.4;color:#C9D3E3">Cells finishing one by one: 10% lower error on Swath; a tie elsewhere. Learned prior: up to 12% lower on predictable passes; ties when coverage is dense.</p>
 </div>
 </div>
 <div style="display:flex;flex-direction:column;gap:10px">
-<p style="font-size:30px;line-height:1.4;color:#F3F1EA"><b>Takeaway:</b> most of the gain comes from a simple rule, wait then descend fast. Per-cell clocks add value when sensors cover the map unevenly but predictably.</p>
-<p style="font-size:26px;color:#C9D3E3">Next: a sharper real-data test, the chaotic model with cells finishing one by one, then a 2-D fluid.</p>
+<p style="font-size:30px;line-height:1.4;color:#F3F1EA"><b>Takeaway:</b> with a simple model, wait-then-descend gets most of the gain. With a learned prior, the gated clock adds 3–12% where sensors pass predictably.</p>
+<p style="font-size:26px;color:#C9D3E3">Next: fix weak short waits (readings-only commit estimate), rerun ocean height with the final prior, finish the paper.</p>
 </div>
-<p style="position:absolute;left:128px;bottom:64px;width:1664px;font-size:24px;color:#8C9AB5">19</p>
+<p style="position:absolute;left:128px;bottom:64px;width:1664px;font-size:24px;color:#8C9AB5">21</p>
 <aside>Top line in each card is the goal from slide 12; below the line is what we measured. Accurate and Cheap describe the wait-then-descend schedule. Accurate: within 10% of re-denoising the whole window in all ten cases, but up to 24% above the exact full smoother in the linear model, which also sees readings beyond the window. Cheap: at exactly filtering cost (B = 2) the schedule still beats lag 7 by 1 to 3% in the linear model; the 5 to 10% gain needs B = 3, which costs as much as lag 7. Clocks: in the fixed window the best epsilon is 0, which turns the clocks off. With a floating window and per-cell compute, the clocks match the schedule on four patterns and beat it by 10% at equal latency on Swath. That win costs about twice the whole-frame compute.</aside>
 </section>

@@ -4,7 +4,7 @@
   "lists": "css",
   "title": "Adaptive Diffusion Clocks — Plan and Results",
   "cover": "cover",
-  "order": ["cover", "problem", "idea", "rule2", "beliefs", "epsilon", "roadmap", "tier1", "tier2", "patterns", "methods", "criteria", "budget", "headline", "numbers", "epsresult", "floatwin", "era5", "scorecard"],
+  "order": ["cover", "problem", "idea", "rule2", "beliefs", "epsilon", "roadmap", "tier1", "tier2", "patterns", "methods", "criteria", "budget", "headline", "numbers", "epsresult", "floatwin", "era5", "testbeds", "classical", "scorecard"],
   "sections": {
     "s1": {"description": "The problem and the method in brief", "start": "cover"},
     "s2": {"description": "How we test it: tiers, patterns and baselines", "start": "roadmap"},
