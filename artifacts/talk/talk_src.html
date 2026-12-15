@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Adaptive Diffusion Clocks for Streaming Data Assimilation</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  {{KATEX_CSS}}
+  html, body { margin: 0; height: 100%; background: #fff; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; color: #111; }
+  .slide { display: none; box-sizing: border-box; width: 100vw; height: 100vh; padding: 5vh 6vw 6vh 6vw; background: #fff; flex-direction: column; }
+  .slide.on { display: flex; }
+  .sec { font-size: 1.9vh; color: #777; letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 1.2vh; }
+  h1 { font-size: 4.6vh; font-weight: 600; margin: 0 0 2.6vh 0; }
+  h1.big { font-size: 6vh; margin-top: 24vh; line-height: 1.2; }
+  .sub { font-size: 2.8vh; color: #333; margin-top: 1.4vh; }
+  p, li { font-size: 2.75vh; line-height: 1.42; margin: 0 0 1.3vh 0; }
+  ol, ul { margin: 0 0 1vh 0; padding-left: 3.4vh; }
+  .small, .small p, .small li { font-size: 2.3vh; }
+  .muted { color: #555; }
+  .katex { font-size: 1.08em; }
+  .katex-display { margin: 1.1vh 0 1.5vh 0; font-size: 2.75vh; }
+  .fig { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+  .fig img { max-width: 100%; max-height: 100%; }
+  .two { display: flex; gap: 4vw; flex: 1; min-height: 0; }
+  .two > div { flex: 1; min-width: 0; }
+  table { border-collapse: collapse; font-size: 2.4vh; margin: 0.6vh 0 1.6vh 0; }
+  td, th { padding: 0.7vh 1.3vw; border-bottom: 1px solid #ccc; text-align: left; vertical-align: top; }
+  th { font-weight: 600; border-bottom: 1.5px solid #111; border-top: 1.5px solid #111; vertical-align: bottom; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.ours td { font-weight: 600; }
+  .algo { font-size: 2.55vh; line-height: 1.5; border-top: 1.5px solid #111; border-bottom: 1.5px solid #111; padding: 1.2vh 0; }
+  .algo div { margin: 0.4vh 0; }
+  .algo .in { padding-left: 3vw; }
+  .foot { position: fixed; right: 2.5vw; bottom: 2vh; font-size: 1.8vh; color: #888; }
+  .notes { display: none; }
+  body.shownotes .slide.on .notes { display: block; position: fixed; left: 0; right: 0; bottom: 0; max-height: 34vh; overflow: auto; background: #f6f6f6; border-top: 1px solid #bbb; padding: 1.5vh 6vw; font-size: 2.2vh; line-height: 1.45; }
+</style>
+</head>
+<body>
+
+<!-- ============================================================ 1 -->
+<section class="slide">
+  <h1 class="big">Adaptive Diffusion Clocks<br>for Streaming Data Assimilation</h1>
+  <div class="sub">Runhan Huang, Chloe Su, Xiangcheng Zhang</div>
+  <div class="sub muted">Harvard University · CS 2243 final project</div>
+  <aside class="notes">
+  This project is about streaming data assimilation with diffusion priors. The short version: a streaming diffusion sampler has to decide, for every grid cell, when its estimate becomes final. Existing samplers make that decision per frame, with one lag for everything. We give every cell its own noise level, and we let an information criterion computed from the prior itself decide how long each cell waits. I will first set up the problem formally, then go through the method, then the five test beds and the results.
+  </aside>
+</section>
+
+<!-- ============================================================ 2 -->
+<section class="slide">
+  <div class="sec">Motivation</div>
+  <h1>Streaming data assimilation</h1>
+  <p>Estimate a gridded geophysical state \(x_t \in \mathbb{R}^N\) from a stream of sparse, noisy readings, and publish each analysis once, after a short delay: sea-surface-height maps from altimeters, sea-surface-temperature analyses from infrared radiometers, near-real-time reanalysis.</p>
+  <p><b>Classical estimators.</b> Optimal interpolation and 3D-Var assume a Gaussian prior with a fixed covariance; the ensemble Kalman filter and smoother propagate Gaussian statistics through a dynamical model. Sharp fronts, vortices and filaments are not Gaussian.</p>
+  <p><b>Diffusion priors.</b> Score-based data assimilation learns \(p(x_{1:L})\) over trajectory windows and conditions it on readings (Rozet and Louppe, 2023). Streaming versions slide a window forward and assign a noise level that decreases with frame age, \(\sigma = \sigma(a)\), as in rolling diffusion (Ruhe et al., 2024).</p>
+  <p>With an age-only schedule, every cell of a frame commits at the same lag, whether or not a reading for that cell is about to arrive.</p>
+  <aside class="notes">
+  The setting is operational data assimilation. Products such as gridded altimetry maps or SST analyses are produced continuously, and each map is released after some delay and is not revised afterwards. Classical estimators either use a stationary Gaussian covariance, as in optimal interpolation, or a dynamical model with Gaussian error statistics, as in the ensemble Kalman filter. Diffusion priors capture the non-Gaussian structure of these fields, and score-based data assimilation showed they can be conditioned on readings over a whole trajectory. To make this streaming, one slides a window forward and lets the noise level fall with frame age, so that old frames become clean and new frames stay noisy. The point of this talk is that this schedule depends only on age, so all cells of a frame commit at the same lag.
+  </aside>
+</section>
+
+<!-- ============================================================ 3 -->
+<section class="slide">
+  <div class="sec">Problem</div>
+  <h1>Streaming assimilation as a commitment problem</h1>
+  <p>Readings on a subset \(O_t\) of the \(N\) cells at step \(t\):</p>
+  $$y_{t,i} = x_{t,i} + e_{t,i}, \qquad e_{t,i} \sim \mathcal{N}(0, r^2), \qquad i \in O_t .$$
+  <p><b>Expected coverage</b>, known before the readings arrive (ground tracks, reporting rates, clear-sky climatology):</p>
+  $$\pi_{t,i} = \Pr[\, i \in O_t \,] \in [0, 1].$$
+  <p>A streaming estimator emits \(\hat{x}_{s,i}\) at a commit step \(c_{s,i} \ge s\), as a function of \(y_{1:c_{s,i}}\), and never revises it. The <b>wait</b> of a cell and the objective are</p>
+  $$w_{s,i} = c_{s,i} - s, \qquad \mathcal{E}(\bar{w}) = \min_{\text{commit rule}} \ \mathrm{RMSE} \quad \text{s.t.} \quad \tfrac{1}{|S|}\textstyle\sum_{(s,i)} w_{s,i} = \bar{w}.$$
+  <p>A fixed-lag smoother is the special case \(w_{s,i} \equiv \ell\). We compare methods by their error at equal mean wait.</p>
+  <aside class="notes">
+  Formally: the state lives on N cells, and at every step the observing system reads a subset O_t with Gaussian error r. We assume one more piece of information that operational systems always have: the expected coverage pi, the probability that a cell is read at a given step. For a satellite it is the ground track, for a station network the reporting rate, for an infrared sensor the orbit times the clear-sky climatology. A streaming estimator commits each cell at some step c and never revises it; the wait w is c minus s. Longer waits use more readings and give lower error, so the right comparison is a trade-off curve: error as a function of mean wait. A fixed-lag smoother is the special case where every cell waits exactly ell steps.
+  </aside>
+</section>
+
+<!-- ============================================================ 4 -->
+<section class="slide">
+  <div class="sec">Problem</div>
+  <h1>The value of waiting differs from cell to cell</h1>
+  <p>At step \(t\), the information that the readings of the next \(H\) steps add about cell \((s,i)\) is, for a linear-Gaussian model,</p>
+  $$G_{s,i}(t) = I\big(x_{s,i};\, y_{t+1:t+H} \mid y_{1:t}\big) = \tfrac12 \log \frac{\operatorname{Var}[x_{s,i} \mid y_{1:t}]}{\mathbb{E}\,\operatorname{Var}[x_{s,i} \mid y_{1:t+H}]} .$$
+  <p>It depends on the expected coverage \(\pi_{u,j}\) of the cells \(j\) near \(i\) over the next steps \(u = t+1, \dots, t+H\), and on how strongly \(x_{s,i}\) is correlated with \(x_{u,j}\).</p>
+  <p>Under a moving swath, a cell just ahead of the pass has large \(G\); a cell observed now, or far from the next pass, has \(G \approx 0\). A uniform lag spends the same wait on both.</p>
+  <p><b>Question.</b> Can a diffusion sampler allocate its wait cell by cell, using the prior itself to estimate \(G_{s,i}\)?</p>
+  <aside class="notes">
+  Why should waits differ? Take the linear-Gaussian case. The value of waiting H more steps for cell (s,i) is the mutual information between that cell and the upcoming readings, which is half the log ratio of the current variance to the expected variance after those readings. This quantity depends on two things: whether the upcoming frames are expected to read cells near i, and how correlated those cells are with x_{s,i}. Under a moving swath it is large just ahead of the pass and essentially zero far from it. A fixed lag ignores this. So the question is whether we can estimate this gain from the diffusion prior and use it to decide, per cell, when to commit.
+  </aside>
+</section>
+
+<!-- ============================================================ 5 -->
+<section class="slide">
+  <div class="sec">Method</div>
+  <h1>Overview</h1>
+  <ol>
+    <li><b>Per-cell noise map.</b> A denoiser \(D_\theta(z, \sigma)\) with \(\sigma \in [0, \infty]^{L \times N}\): each cell carries its own noise level, from empty (\(\sigma = \infty\)) to committed (\(\sigma = 0\)). Readings enter as cells at level \(r\).</li>
+    <li><b>Streaming sampler with per-cell clocks.</b> At every step a clock rule sets a target level \(\tau_{s,i}\) per cell; ancestral steps move each cell toward its target. A cell commits when it reaches \(\sigma = 0\).</li>
+    <li><b>Information gate.</b> The clock holds a cell at full noise while its estimated gain \(g_{s,i}\) exceeds a threshold \(\varepsilon\). The gain comes from a look-ahead ensemble of the prior and an ensemble Kalman update weighted by \(\pi\).</li>
+  </ol>
+  <p>The threshold \(\varepsilon\) takes the place of the lag \(\ell\): sweeping it traces the error-wait curve.</p>
+  <aside class="notes">
+  The method has three parts. First, a denoiser that accepts a full noise map, one level per cell, where zero means committed context and infinity means no information; readings enter the same way, as cells at their measurement noise. Second, a streaming sampler that moves each cell toward its own target level, so the noise level acts as a per-cell clock. Third, the rule that sets these targets: an information gate that keeps a cell open while upcoming readings are expected to change it, computed from the prior's own ensemble. The gate has one knob, epsilon, which plays the role the lag plays in a fixed schedule.
+  </aside>
+</section>
+
+<!-- ============================================================ 6 -->
+<section class="slide">
+  <div class="sec">Method · prior</div>
+  <h1>A denoiser with a per-cell noise map</h1>
+  <p>Window of \(L\) frames, noisy input \(z\) and noise map \(\sigma\) of the same shape:</p>
+  $$z_{s,i} = x_{s,i} + \sigma_{s,i}\, \epsilon_{s,i}, \qquad \epsilon_{s,i} \sim \mathcal{N}(0,1), \qquad \sigma_{s,i} \in [0, \infty].$$
+  <p>By Tweedie's formula the optimal denoiser is the posterior mean, \(D^\star(z, \sigma) = \mathbb{E}[x \mid z;\, \sigma]\). EDM preconditioning per cell, with \(\sigma_{\text{data}} = 1\):</p>
+  $$D_\theta(z, \sigma) = c_{\text{skip}}(\sigma) \odot z + c_{\text{out}}(\sigma) \odot F_\theta\big(c_{\text{in}}(\sigma) \odot z,\ \log\sigma,\ \mathbf{1}[\sigma = 0],\ \mathbf{1}[\sigma = \infty]\big),$$
+  $$c_{\text{skip}} = \frac{1}{\sigma^2 + 1}, \qquad c_{\text{out}} = \frac{\sigma}{\sqrt{\sigma^2 + 1}}, \qquad c_{\text{in}} = \frac{1}{\sqrt{\sigma^2 + 1}}, \qquad (c_{\text{skip}}, c_{\text{out}}) = (0, 1) \text{ for empty cells}.$$
+  <p>Training loss over all uncommitted cells:</p>
+  $$\mathcal{L}(\theta) = \mathbb{E}_{x, \sigma, \epsilon} \sum_{(s,i):\, \sigma_{s,i} > 0} \lambda(\sigma_{s,i}) \big(D_\theta(z, \sigma)_{s,i} - x_{s,i}\big)^2, \qquad \lambda(\sigma) = \frac{\sigma^2 + 1}{\sigma^2}.$$
+  <p class="small muted">\(F_\theta\): 3-D U-Net (spatial downsampling, full time axis, time-dilated \(3 \times 3 \times 3\) convolutions); static fields and calendar features as extra inputs.</p>
+  <aside class="notes">
+  The prior is a denoiser over windows of L frames, but instead of one scalar noise level it takes a noise map with one level per cell. Level zero marks a committed cell that acts as clean context, and infinity marks an empty cell. By Tweedie's formula the optimal denoiser returns the posterior mean under this per-cell Gaussian corruption. We use EDM's preconditioning, applied elementwise with the data standardised to unit variance; empty cells get skip weight zero and output weight one, so the network predicts them from scratch. The loss is the usual EDM-weighted squared error, summed over every cell that is not committed. The network is a 3-D U-Net that downsamples in space and keeps the full time axis.
+  </aside>
+</section>
+
+<!-- ============================================================ 7 -->
+<section class="slide">
+  <div class="sec">Method · prior</div>
+  <h1>Readings as noise levels; training noise maps</h1>
+  <p>A reading has the law of a cell noised to level \(r\): it enters as \((z_{s,i}, \sigma_{s,i}) = (y_{s,i}, r)\). A sample at level \(\sigma\) and an independent reading combine as</p>
+  $$z \leftarrow \frac{\sigma^{-2} z + r^{-2} y}{\sigma^{-2} + r^{-2}}, \qquad \sigma \leftarrow \big(\sigma^{-2} + r^{-2}\big)^{-1/2}.$$
+  <p>The task is set by the noise map alone: empty future frames give a forecast, readings in the newest frame a filter, readings in later frames a smoother.</p>
+  <p><b>Training maps</b> mirror the states the sampler visits:</p>
+  <ul class="small">
+    <li>i.i.d. per-cell levels, log-uniform on \([2 \cdot 10^{-3}, 30]\), with 10% committed and 10% empty cells;</li>
+    <li>frame levels increasing with age, perturbed per cell by log-normal or spatially smooth factors;</li>
+    <li>hold-then-descend maps: cell \(i\) stays empty for \(w_i\) frames (a smooth random field), then descends \(B \in \{3,4,5\}\) grid levels per frame;</li>
+    <li>committed past frames, empty future frames, and synthetic sensor masks shaped like the observing system, fused at level \(r\).</li>
+  </ul>
+  <aside class="notes">
+  Readings need no separate likelihood term. A reading with Gaussian error r is distributed exactly like the true value noised to level r, so it enters the window as that cell's input with sigma equal to r. If a cell already holds a sample at level sigma, the two independent Gaussian views combine by precision weighting. So the same network forecasts, filters, smooths and denoises, depending only on the noise map. For this to work, the training noise maps must cover the states the sampler produces: we mix independent per-cell levels, age-graded frame levels with per-cell perturbations, maps where each cell holds empty for its own number of frames and then descends a few levels per frame, which is exactly what the gate produces, and synthetic sensor masks shaped like swaths, stations or clouds. The masks are generated independently of the test coverage.
+  </aside>
+</section>
+
+<!-- ============================================================ 8 -->
+<section class="slide">
+  <div class="sec">Method · sampler</div>
+  <h1>Streaming sampler with per-cell clocks</h1>
+  <p>Noise grid \(\varsigma_1 = 10 > \varsigma_2 > \dots > \varsigma_{15} = 0.01\) (geometric), \(\varsigma_{16} = 0\). Live window: the newest \(N_{\text{live}} = 16\) frames inside a model window of \(L = 32\) (hourly ERA5: 24 of 48); older frames are committed.</p>
+  <p>At step \(t\): frame \(t\) enters with \(\sigma_{t,i} = r\) for \(i \in O_t\) and \(\sigma_{t,i} = \infty\) otherwise. A clock rule sets targets \(\tau_{s,i} \le \sigma_{s,i}\), and each denoiser call lowers every cell with \(\sigma_{s,i} > \tau_{s,i}\) to its next grid level \(\sigma'\) by the ancestral update</p>
+  $$z' = \frac{\sigma'^2}{\sigma^2}\, z + \Big(1 - \frac{\sigma'^2}{\sigma^2}\Big) D_\theta(z, \sigma) + \sigma' \sqrt{1 - \frac{\sigma'^2}{\sigma^2}}\ \xi, \qquad \xi \sim \mathcal{N}(0, I),$$
+  <p>applied elementwise; cells with \(\sigma' = \sigma\) are unchanged. A cell that reaches \(\sigma = 0\) is committed: it is emitted and stays fixed as context.</p>
+  <p>\(M = 32\) ensemble members run in parallel. Denoiser calls per step = the largest number of grid levels any cell crosses.</p>
+  <aside class="notes">
+  The sampler works on a 16-level grid, geometric from 10 down to 0.01, then zero. It keeps the newest 16 frames live inside a 32-frame model window; hourly ERA5 uses 24 of 48. When a frame arrives, its read cells enter at level r and the rest start empty. The clock rule assigns every live cell a target level, and the sampler applies the standard variance-exploding ancestral step cell by cell: each call moves every cell that is above its target down by one grid level, and leaves the other cells untouched. Cells at zero are committed and become clean context for everything that follows. We run 32 members in parallel; the cost of a step is set by the cell that has to descend furthest.
+  </aside>
+</section>
+
+<!-- ============================================================ 9 -->
+<section class="slide">
+  <div class="sec">Method · clock rules</div>
+  <h1>Clock rules</h1>
+  <p>Age \(a = t - s\), \(K = 15\) nonzero levels, descent budget \(B\) levels per step.</p>
+  <table>
+    <tr><th>Rule</th><th>Target level of cell \((s,i)\)</th><th>Wait</th></tr>
+    <tr><td>Fixed lag \(\ell\)<br><span class="muted">(rolling diffusion)</span></td><td>\(\tau(a) = \varsigma_{\,1 + \lceil K (a+1)/(\ell+1) \rceil}\), so \(\tau = 0\) at \(a = \ell\)</td><td>\(\ell\) for every cell</td></tr>
+    <tr><td>Wait, then descend \((D, B)\)</td><td>\(\tau = \varsigma_1\) while \(a < D - K/B\); then \(B\) levels per step; \(\tau = 0\) at \(a = D\)</td><td>\(D\) for every cell</td></tr>
+    <tr><td><b>Information gate</b> \((\varepsilon, B)\)</td><td>\(\tau_{s,i} = \varsigma_1\) while \(g_{s,i} > \varepsilon\); then \(B\) levels per step; \(\tau = 0\) at \(a = N_{\text{live}} - 1\)</td><td>per cell</td></tr>
+  </table>
+  <p>The gate is wait-then-descend with a per-cell start time. Holding at \(\varsigma_1\) keeps a cell uninformative until the readings it waits for have arrived; it then descends with the same budget.</p>
+  <p class="small muted">\(B = 4\); \(\ell \in \{0, \dots, 8, 10, 15\}\), \(D \in \{2, \dots, 8, 10, 15\}\), \(\varepsilon \in \{0.003, 0.01, 0.03, 0.1, 0.3\}\) nats.</p>
+  <aside class="notes">
+  Three clock rules share the sampler. The fixed-lag rule maps age to a grid index linearly, so every cell commits at age ell; this is rolling diffusion. Wait-then-descend holds every cell at the top level and then descends B levels per step so that it commits at a deadline D; it lets readings accumulate before any denoising. Both give every cell the same wait. The information gate keeps the descent of wait-then-descend but replaces the common holding time with a per-cell decision: hold while the gain exceeds epsilon, then descend. There is a deadline at the end of the live window. We use a budget of four levels per step and sweep ell, D and epsilon over the listed values.
+  </aside>
+</section>
+
+<!-- ============================================================ 10 -->
+<section class="slide">
+  <div class="sec">Method · information gate</div>
+  <h1>The information gate</h1>
+  $$g_{s,i} = \frac12 \log \frac{P^{f}_{s,i}}{P^{s}_{s,i}}$$
+  <p>\(P^f_{s,i}\): current variance of the cell. \(P^s_{s,i}\): its expected variance after the readings of frames \(t+1, \dots, t+H\) are assimilated, with each future cell read with probability \(\pi_{u,j}\).</p>
+  <p>For a linear-Gaussian model \(g_{s,i}\) is the mutual information \(G_{s,i}(t)\) of slide 4, in nats. The rule:</p>
+  $$\tau_{s,i} = \begin{cases} \varsigma_1 & g_{s,i} > \varepsilon \quad \text{(hold)} \\ \text{descend } B \text{ levels} & g_{s,i} \le \varepsilon \end{cases}$$
+  <p><b>Hold, not partial descent.</b> A cell at \(\sigma < \varsigma_1\) already carries a sampled value, which \(D_\theta\) treats as evidence of precision \(\sigma^{-2}\); later readings then move it less. An earlier rule that descended to the level where the remaining gain equals \(\varepsilon\),</p>
+  $$\sigma^\star = \Big(\frac{P^f - e^{2\varepsilon} P^s}{e^{2\varepsilon} - 1}\Big)^{1/2},$$
+  <p>lost to the fixed schedules; the hold rule beats them (slide 23).</p>
+  <aside class="notes">
+  The gain is half the log ratio of the current variance P^f to the expected variance P^s after the next H frames of readings, where each future cell counts with its expected coverage. For a linear-Gaussian model this is exactly the mutual information from slide 4. The rule is binary: hold the cell at the top noise level while the gain exceeds epsilon, otherwise release it to descend. Holding at full noise matters. Our first version descended each cell to an intermediate level, the level at which the remaining gain equals epsilon. That cell then carries a sampled value that the denoiser treats as evidence, and the later reading is partly overridden. That version lost to the fixed schedules; the hold rule wins. I will show the numbers in the ablations.
+  </aside>
+</section>
+
+<!-- ============================================================ 11 -->
+<section class="slide">
+  <div class="sec">Method · information gate</div>
+  <h1>Estimating \(P^f\) and \(P^s\) with the prior</h1>
+  <p><b>Look-ahead ensemble.</b> Extend the window by \(H\) empty future frames (\(H = 8\); hourly ERA5: 12) and descend all uncommitted cells on the coarse levels \((10, 3, 1, 0.3, 0.1, 0)\): five denoiser calls give \(M\) joint samples of live and future cells. Anomalies:</p>
+  $$a_{s,i} = \frac{\big(z^{(m)}_{s,i} - \bar{z}_{s,i}\big)_{m=1}^{M}}{\sqrt{M - 1}} \in \mathbb{R}^M \ \ \text{(live cell)}, \qquad b_{u,j} \in \mathbb{R}^M \ \ \text{(future cell)}, \qquad P^f_{s,i} = \|a_{s,i}\|^2 .$$
+  <p><b>Expected-coverage ETKF.</b> Treat future cell \((u,j)\) as a reading with expected precision \(\pi_{u,j}/r^2\); the ensemble-space analysis variance is</p>
+  $$P^s_{s,i} = a_{s,i}^\top \Big( I_M + \sum_{u=t+1}^{t+H} \kappa_{su} \sum_{j} \rho_{ij}\, \frac{\pi_{u,j}}{r^2}\, b_{u,j} b_{u,j}^\top \Big)^{-1} a_{s,i},$$
+  $$\rho_{ij} = \exp\!\Big(-\frac{\|i - j\|^2}{2 \ell_x^2}\Big), \qquad \kappa_{su} = \exp\!\Big(-\frac{(u - s)^2}{2 \tau^2}\Big), \qquad \ell_x = 4 \text{ cells}, \ \ \tau = 3 \text{ frames}.$$
+  <p class="small">From the ETKF identity \(P^a = A\,(I + Y^\top R^{-1} Y)^{-1} A^\top\) with \(Y\) the anomalies of the read cells and \(R = r^2 I\), replacing each read indicator by its expectation \(\pi\). Temporal localization \(\kappa\) removes spurious correlations with distant future frames, which would overstate the value of waiting. One \(M \times M\) solve per live cell, batched on the GPU.</p>
+  <aside class="notes">
+  Both variances come from the diffusion prior. Every step, we append H empty future frames and run a short look-ahead: all uncommitted cells descend on a coarse five-step grid, which gives M joint samples of the live and future frames. From the centred and scaled anomalies, P^f is the squared norm of a cell's anomaly vector. For P^s we use the ensemble transform Kalman filter in ensemble space: each future cell is a potential reading with precision pi over r squared, and the analysis variance of the live cell is the quadratic form shown. With a finite ensemble we must localise: rho is a Gaussian spatial taper with length four cells, and kappa a Gaussian taper in time with tau of three frames, six hours on hourly ERA5 and two days on SST. Without the temporal taper, spurious correlations with far-future frames make every cell look worth waiting for. Each live cell needs one M-by-M solve, which batches well on the GPU.
+  </aside>
+</section>
+
+<!-- ============================================================ 12 -->
+<section class="slide">
+  <div class="sec">Method · algorithm</div>
+  <h1>One step of the sampler</h1>
+  <div class="algo">
+    <div><b>Input:</b> denoiser \(D_\theta\); readings \(\{y_t, O_t\}\); expected coverage \(\pi\); threshold \(\varepsilon\); budget \(B\)</div>
+    <div><b>for</b> \(t = 1, 2, \dots\)</div>
+    <div class="in">1. Append frame \(t\): \((z, \sigma) \leftarrow (y_{t,i}, r)\) for \(i \in O_t\), \((0, \infty)\) otherwise</div>
+    <div class="in">2. Look-ahead ensemble over the live frames and \(H\) future frames (5 calls) \(\to P^f, P^s, g\)</div>
+    <div class="in">3. Targets: \(\tau_{s,i} \leftarrow \varsigma_1\) if \(g_{s,i} > \varepsilon\), else descend \(B\) levels; \(\tau \leftarrow 0\) at the deadline</div>
+    <div class="in">4. <b>while</b> some live cell has \(\sigma_{s,i} > \tau_{s,i}\): one ancestral step on those cells (1 call)</div>
+    <div class="in">5. Emit point estimates for the cells that reached \(\sigma = 0\)</div>
+  </div>
+  <p>Cost per step: 5 look-ahead calls + at most \(B\) descent calls + 1 call for the point estimate, each on a batch of \(M\) windows. The fixed schedules skip step 2.</p>
+  <aside class="notes">
+  Putting it together, one step of the sampler: append the new frame with its readings; run the look-ahead ensemble and compute the gain for every live cell; set targets with the gate; run ancestral steps until every cell has reached its target; and emit the cells that reached zero. The overhead of the gate is the five look-ahead calls per step, on top of the descent calls that every schedule pays.
+  </aside>
+</section>
+
+<!-- ============================================================ 13 -->
+<section class="slide">
+  <div class="sec">Experimental design</div>
+  <h1>Questions and protocol</h1>
+  <p><b>Q1</b> Does the gate lower the error of the best fixed schedule at equal mean wait? <b>Q2</b> Where does it spend the wait? <b>Q3</b> Which components matter? <b>Q4</b> How does the diffusion prior compare with classical estimators and with the altimetry challenge leaderboard?</p>
+  <p><b>Point estimates at commit.</b> Ensemble mean \(\bar{x}_{s,i} = \frac1M \sum_m z^{(m)}_{s,i}\), or the commitment-time posterior mean</p>
+  $$\hat{x}^{\,\text{pm}}_{s,i} = \frac1M \sum_{m=1}^{M} D_\theta\big(\tilde{z}^{(m)}, \tilde{\sigma}\big)_{s,i},$$
+  <p>where live frames are reset to their readings (\(\tilde\sigma = r\) on read cells, \(\infty\) elsewhere) and member \(m\)'s committed frames are kept as context. Each schedule is scored with its better estimator.</p>
+  <p><b>Matched-wait comparison.</b> \(\mathcal{E}_{\text{env}}(w)\): lower envelope of all fixed-lag and wait-then-descend points, linearly interpolated. We report</p>
+  $$\Delta(\varepsilon) = \frac{\mathrm{RMSE}_{\text{gate}}(\varepsilon)}{\mathcal{E}_{\text{env}}\big(\bar{w}_{\text{gate}}(\varepsilon)\big)} - 1 .$$
+  <p class="small muted">Within a test bed: same prior, \(M = 32\), same noise grid and budget for every schedule; the first and last 20 frames of each test sequence are excluded.</p>
+  <aside class="notes">
+  The experiments answer four questions: does the gate beat the fixed schedules at the same mean wait, where does it spend its wait, which components matter, and how good is the diffusion prior compared with classical estimators. Two protocol choices keep the comparison fair. First, the point estimate: besides the ensemble mean we compute a commitment-time posterior mean, one denoiser call per member with the live frames reset to their readings. This helps schedules that commit after few denoising steps, and we score every schedule with whichever estimator is better for it. Second, the comparison is at matched wait: we take the lower envelope over every fixed-lag and wait-then-descend setting and interpolate it at the gate's own mean wait. Delta is the relative change in RMSE against that envelope; negative is better.
+  </aside>
+</section>
+
+<!-- ============================================================ 14 -->
+<section class="slide">
+  <div class="sec">Settings · test bed 1</div>
+  <h1>Kolmogorov flow</h1>
+  <p><b>What it is.</b> Forced two-dimensional turbulence, the standard controlled benchmark of score-based data assimilation. The equations are known, so we can control the observing system exactly and run an ensemble Kalman smoother with the true model.</p>
+  $$\partial_t \omega + \mathbf{u} \cdot \nabla \omega = \frac{1}{\mathrm{Re}} \nabla^2 \omega - \alpha\, \omega + f(y), \qquad f(y) = -k_f \cos(k_f y),$$
+  <p>on \([0, 2\pi]^2\) with \(\mathrm{Re} = 1000\), \(k_f = 4\), \(\alpha = 0.1\); pseudo-spectral at \(256^2\), stored as vorticity at \(64^2\) every 0.2 time units. 1024 trajectories of 128 frames: 896 train, 32 validation, 6 test per observing system.</p>
+  <table class="small">
+    <tr><th>Observing system</th><th>Readings per frame</th></tr>
+    <tr><td>One swath</td><td>band of 8 columns moving 5 columns per frame, 30% of band cells dropped</td></tr>
+    <tr><td>Two swaths</td><td>two such bands moving at \(+5\) and \(-7\) columns per frame</td></tr>
+    <tr><td>Sparse</td><td>3% of cells at random</td></tr>
+  </table>
+  <p class="small">\(r = 0.1\) (standardized units); expected coverage = the swath geometry or the sampling rate.</p>
+  <aside class="notes">
+  The first test bed is Kolmogorov flow: two-dimensional incompressible Navier-Stokes in vorticity form on the periodic box, with sinusoidal forcing at wavenumber four, linear drag, and Reynolds number one thousand. It is the benchmark from the score-based data assimilation paper. We use it because everything is controlled: we design the observing systems, and because we know the equations we can run an ensemble Kalman smoother with the true model as an upper reference. The three observing systems are a single band that sweeps across the domain, two bands moving in opposite directions, and three percent of the cells read at random.
+  </aside>
+</section>
+
+<!-- ============================================================ 15 -->
+<section class="slide">
+  <div class="sec">Settings · test bed 2</div>
+  <h1>ERA5 near-surface temperature</h1>
+  <p><b>What it is.</b> ERA5 is ECMWF's global atmospheric reanalysis: hourly fields since 1940, produced by 4D-Var assimilation of the historical observing network. We use its 2 m temperature as the true state and simulate the observing systems that weather services assimilate in real time.</p>
+  <table class="small">
+    <tr><th></th><th>6-hourly</th><th>Hourly</th></tr>
+    <tr><td>Region, grid</td><td>North Atlantic and Europe, \(5.625^\circ\), \(16 \times 8\)</td><td>same region, \(1.5^\circ\), \(32 \times 64\)</td></tr>
+    <tr><td>Train / validation / test</td><td>1979–2018 / 2019–2020 / six periods of 2021</td><td>same split; three two-week periods of 2021</td></tr>
+    <tr><td>Window, live, look-ahead</td><td>24 frames</td><td>48, 24, 12 frames</td></tr>
+  </table>
+  <p>State: anomalies from an annual and diurnal harmonic climatology, \(r = 0.2\) (standardized). Observing systems:</p>
+  <ul class="small">
+    <li><b>stations</b>: land stations report with probability 0.5 per hour, ships with probability 0.04;</li>
+    <li><b>polar orbiters</b>: sun-synchronous, 101 min period, 2400 km swath, 50% clear sky; one orbiter, or three with equator crossings at 13:30, 21:30 and 05:30 local time;</li>
+    <li><b>stations + orbiters</b>.</li>
+  </ul>
+  <p class="small">Expected coverage: the orbit geometry for satellites, the reporting rate for stations.</p>
+  <aside class="notes">
+  The second test bed is ERA5, the ECMWF reanalysis, which is itself the output of a 4D-Var assimilation system and is the standard reference for past weather. We take its 2 meter temperature over the North Atlantic and Europe as ground truth and simulate realistic observing systems on it: land stations and ships that report at their typical rates, and sun-synchronous polar orbiters with a 101-minute period and a 2400 kilometre swath, with half the swath lost to clouds. There are two resolutions: a coarse six-hourly version and a finer hourly version. The hourly version is the interesting one for latency, because a polar orbiter revisits a location roughly twice a day, so the timing of the next pass varies a lot from cell to cell.
+  </aside>
+</section>
+
+<!-- ============================================================ 16 -->
+<section class="slide">
+  <div class="sec">Settings · test bed 3</div>
+  <h1>Sea surface temperature from real satellite retrievals</h1>
+  <p><b>What it is.</b> Infrared radiometers (VIIRS, AVHRR) retrieve SST only under clear sky. NOAA's ACSPO L3S product merges these retrievals on a daily grid, with gaps wherever clouds were present. Level-4 analyses such as MUR fill the gaps by interpolation. The task is the L4 step: a gap-free daily map from real L3S data with real clouds.</p>
+  <ul>
+    <li>Region: Gulf Stream, \(96 \times 96\) cells at \(0.1^\circ\).</li>
+    <li>Prior: daily MUR L4 anomalies, 2003–2021; validation 2022–2023.</li>
+    <li>Test: real ACSPO L3S retrievals of 2024, six 60-day segments. 20% of the retrievals, in \(8 \times 8\) blocks, are withheld from the sampler and used only for scoring.</li>
+    <li>\(r\) = RMS difference between L3S and MUR. Expected coverage \(\pi_{t,i}\): per-cell, per-month clear-sky frequency of 2022–2023.</li>
+    <li>Training masks: synthetic clouds, i.e. smooth, temporally persistent random fields thresholded at a random cloud fraction.</li>
+  </ul>
+  <p class="small">Window 32 frames (days), 16 live, 8 look-ahead; \(\tau = 2\) days.</p>
+  <aside class="notes">
+  The third test bed uses real data end to end. Infrared satellites measure sea surface temperature only where the sky is clear. NOAA's ACSPO L3S product puts all of these retrievals on a daily grid, so it has the real cloud gaps. Gap-free Level-4 products like MUR are produced from such data by an analysis. We do that step with our sampler, over the Gulf Stream at a tenth of a degree, on the 2024 retrievals. Since there is no true field, we withhold a fifth of the retrievals in 8-by-8 blocks and score on those. Here the expected coverage is weaker information: it is the monthly clear-sky frequency at each cell, because clouds are not predictable the way an orbit is.
+  </aside>
+</section>
+
+<!-- ============================================================ 17 -->
+<section class="slide">
+  <div class="sec">Settings · test bed 4</div>
+  <h1>Sea surface height: 2020a ocean data challenge</h1>
+  <p><b>What it is.</b> Satellite altimeters measure sea surface height only along their nadir ground tracks, which lie tens to hundreds of kilometres apart and repeat every 10 to 35 days; SWOT (launched 2022) adds a 120 km wide swath. Gridded SSH maps give the surface geostrophic currents and the mesoscale eddies. The 2020a challenge is an observing-system simulation experiment for this mapping problem.</p>
+  <ul>
+    <li>Truth: the NATL60 high-resolution ocean simulation, Gulf Stream region; mapped on \(200 \times 200\) cells at \(0.05^\circ\).</li>
+    <li>Readings: along-track pseudo-altimetry from TOPEX/Poseidon, Jason-1, Geosat-2 and Envisat; optionally SWOT nadir and wide swath.</li>
+    <li>Evaluation: 22 October to 2 December 2012, after a 21-day spin-up, with the challenge metric</li>
+  </ul>
+  $$\mu = 1 - \frac{\big(\sum_{t,i} (\hat{\eta}_{t,i} - \eta_{t,i})^2\big)^{1/2}}{\big(\sum_{t,i} \eta_{t,i}^2\big)^{1/2}} \quad \text{(higher is better)}.$$
+  <ul>
+    <li>Our prior trains on the NATL60 fields of 2 January to 30 September 2013; model selection on December 2012.</li>
+  </ul>
+  <aside class="notes">
+  The fourth test bed is sea surface height, from the 2020a ocean data challenge. Altimeters measure height only along their ground tracks, which are sparse in space and repeat every ten days or more, and the challenge asks for daily maps that resolve the Gulf Stream's eddies. The truth is the NATL60 simulation, and the readings are pseudo-observations sampled along the tracks of four real altimeters, optionally with SWOT's wide swath. The score mu is one minus the normalised RMSE over the evaluation period. There is a public leaderboard, with the operational DUACS product and learned methods such as 4DVarNet, which lets us place the diffusion prior. One difficulty: we train on 2013 and test on autumn 2012, and the two periods differ in their large-scale state.
+  </aside>
+</section>
+
+<!-- ============================================================ 18 -->
+<section class="slide">
+  <div class="sec">Settings · references and training</div>
+  <h1>Reference estimators and implementation</h1>
+  <p><b>Schedules with the same prior:</b> fixed lag (rolling diffusion) and wait-then-descend, swept over \(\ell\) and \(D\).</p>
+  <p><b>Optimal interpolation (OI).</b> Covariance \(C(\Delta t, \Delta x)\) = biased space-time autocovariance of the mean-removed training windows (zero-padded circulant embedding, so \(C \succeq 0\)). For each frame and lag, OI uses every reading of the previous 16 frames (hourly ERA5: 24) up to the lag and solves the normal equations by conjugate gradients with FFT products. It is the best linear estimator under the training covariance.</p>
+  <p><b>Ensemble Kalman smoother (Kolmogorov).</b> The generating equations at \(128^2\), 64 members, stochastic EnKF with Gaspari–Cohn localization and relaxation to prior spread, fixed-lag smoothing over 15 frames; best of localization radii \(\{4, 8, 16\}\) cells and relaxation \(\{0.3, 0.7\}\). This is a perfect-model reference.</p>
+  <p><b>SSH leaderboard:</b> DUACS, BFN-QG, MIOST, 4DVarNet, 4DVarQG.</p>
+  <p class="small"><b>Training.</b> 3-D U-Net, base width 32, multipliers \((1, 2, 4, 8)\) (SSH: width 48); AdamW, one-cycle learning rate, EMA of weights. SSH: continued training at learning rate \(10^{-4}\) for 12k steps with random domain offsets, linear trends and smooth large-scale fields of amplitude 0.2 added to the training windows.</p>
+  <aside class="notes">
+  Every schedule within a test bed uses the same diffusion prior, so the comparison between clocks isolates the commit rule. To place the prior itself, we use two classical references. Optimal interpolation with the full space-time covariance estimated from the training data, solved exactly with conjugate gradients; this is the best linear estimator under that covariance. And on Kolmogorov flow, an ensemble Kalman smoother that runs the true equations with 64 members; it shows what a perfect dynamical model achieves. On SSH we compare with the challenge leaderboard. All priors are 3-D U-Nets trained with AdamW; the SSH prior gets an extra round of training with large-scale augmentation, which I will come back to.
+  </aside>
+</section>
+
+<!-- ============================================================ 19 -->
+<section class="slide">
+  <div class="sec">Results · Q1</div>
+  <h1>Error against mean wait</h1>
+  <div class="fig"><img src="{{IMG:curves_2x2}}" alt="Error against mean wait on four test beds"></div>
+  <p class="small">Each point is one setting of \(\ell\), \(D\) or \(\varepsilon\). Kolmogorov one swath: the gate reaches RMSE 0.80 at a mean wait of 9.8 frames; the best fixed schedule reaches 0.87 after 15 frames.</p>
+  <aside class="notes">
+  Here are the trade-off curves on four test beds: grey is fixed lag, orange wait-then-descend, blue the gate. On Kolmogorov with one swath, the blue curve lies below both fixed schedules over its whole range; for instance it reaches 0.80 at a mean wait of 9.8 frames, lower than the 0.87 the best fixed schedule reaches after 15 frames. Hourly ERA5 with one orbiter and six-hourly ERA5 with stations show the same pattern with smaller margins. On SST with real clouds the gate helps at short waits and ties at long waits. Note also that wait-then-descend is itself a strong baseline: holding cells before descending is better than descending immediately.
+  </aside>
+</section>
+
+<!-- ============================================================ 20 -->
+<section class="slide">
+  <div class="sec">Results · Q1</div>
+  <h1>Change in error at equal mean wait</h1>
+  <div class="two">
+    <div>
+      <table class="small">
+        <tr><th>Test bed</th><th>Observing system</th><th class="n">\(\Delta\), \(\varepsilon = 0.03\)</th><th class="n">range over \(\varepsilon\)</th></tr>
+        <tr class="ours"><td>Kolmogorov</td><td>one swath</td><td class="n">−12.0%</td><td class="n">[−13.2, −11.8]</td></tr>
+        <tr><td></td><td>two swaths</td><td class="n">−3.3%</td><td class="n">[−9.1, −1.0]</td></tr>
+        <tr><td></td><td>sparse</td><td class="n">−2.7%</td><td class="n">[−3.3, −1.1]</td></tr>
+        <tr class="ours"><td>ERA5, 6 h</td><td>stations</td><td class="n">−5.3%</td><td class="n">[−7.5, −2.8]</td></tr>
+        <tr><td></td><td>one / three orbiters</td><td class="n">−0.9% / −0.9%</td><td class="n">[−1.6, +3.7]</td></tr>
+        <tr><td></td><td>stations + orbiters</td><td class="n">−0.9%</td><td class="n">[−0.9, +4.9]</td></tr>
+        <tr class="ours"><td>ERA5, 1 h</td><td>one orbiter</td><td class="n">−5.7%</td><td class="n">[−5.7, −3.8]</td></tr>
+        <tr><td></td><td>three orbiters</td><td class="n">−2.1%</td><td class="n">[−4.3, −2.1]</td></tr>
+        <tr><td></td><td>stations</td><td class="n">−1.0%</td><td class="n">[−1.0, +6.7]</td></tr>
+        <tr><td></td><td>stations + orbiters</td><td class="n">+0.5%</td><td class="n">[−0.4, +1.6]</td></tr>
+        <tr><td>SST</td><td>real clouds</td><td class="n">0.0%</td><td class="n">[−6.1, +0.2]</td></tr>
+        <tr><td>SSH</td><td>four nadirs / + SWOT</td><td class="n">+3.6% / −0.6%</td><td class="n">[−11.6, +3.6]</td></tr>
+      </table>
+    </div>
+    <div style="flex:0.62">
+      <p>Gains are largest when coverage arrives in predictable passes with long gaps: one swath, one orbiter, a six-hourly station network.</p>
+      <p>Under dense coverage the value of waiting is nearly uniform across cells, and the gate converges to the fixed schedules.</p>
+      <p>With unpredictable coverage (SST clouds) or long repeat cycles (SSH), the gain is concentrated at short waits: −6.1% at 2.8 days on SST, −11% at 5 days on SSH.</p>
+    </div>
+  </div>
+  <aside class="notes">
+  This table summarises the matched-wait comparison. Negative means the gate is better than the best fixed schedule at the same mean wait. The pattern is consistent with the motivation. The largest gains, five to thirteen percent, come from observing systems with predictable passes and long gaps between them: one swath, one polar orbiter on hourly data, and the station network at six-hourly resolution. When coverage becomes dense, with two swaths, three orbiters or stations plus orbiters, every cell is observed soon, the value of waiting is nearly the same everywhere, and the gate behaves like a fixed schedule. On SST and SSH the gain appears at short waits, where choosing which cells to hold matters most.
+  </aside>
+</section>
+
+<!-- ============================================================ 21 -->
+<section class="slide">
+  <div class="sec">Results · Q2</div>
+  <h1>Where the clock waits: Kolmogorov flow</h1>
+  <div class="fig"><img src="{{IMG:kol_mechanism}}" alt="Wait and error binned by frames to the next observation"></div>
+  <p class="small">Cells observed now commit after about 2 frames; cells that a swath reaches 3 to 10 frames later wait 7 to 8 frames; cells beyond the next pass commit earlier again. Both fixed schedules wait 7 frames everywhere. Error is lower in every bin, including the bins with shorter waits (observed now: 0.37 → 0.27).</p>
+  <aside class="notes">
+  To see what the gate does, we bin cells by the number of frames until they are next observed, at a mean wait of about six to seven frames. Left: the wait of every committed cell along one grid row over time, with the swath outlined; you can see the wait follow the swath. Middle: the mean wait per bin. Cells observed now commit after about two frames, because they already have their reading. Cells that the swath reaches three to ten frames later wait seven to eight frames, so that the pass arrives before they commit. Cells beyond the next pass commit earlier again, since waiting buys little. Right: the error in each bin is lower than both fixed schedules, even in the bins where the gate waits less.
+  </aside>
+</section>
+
+<!-- ============================================================ 22 -->
+<section class="slide">
+  <div class="sec">Results · Q2</div>
+  <h1>Where the clock waits: a real orbit</h1>
+  <div class="fig"><img src="{{IMG:era5h_mechanism}}" alt="Wait and error binned by hours to the next expected pass"></div>
+  <p class="small">Hourly ERA5, one polar orbiter, mean wait 12 h. Cells one to two hours before their next expected pass wait longest, about 15 h; the error is lower than or equal to wait-then-descend in every bin. The gate uses expected coverage, so it also waits for passes whose readings clouds later remove.</p>
+  <aside class="notes">
+  The same mechanism appears with a realistic orbit. On hourly ERA5 with one polar orbiter, binned by hours to the next expected pass, the cells one to two hours before a pass wait about fifteen hours against twelve for the fixed schedule, and the error is lower or equal in every bin. Because the gate plans with expected coverage, it waits for a pass even when clouds later remove that reading; the next slide shows this costs little.
+  </aside>
+</section>
+
+<!-- ============================================================ 23 -->
+<section class="slide">
+  <div class="sec">Results · Q3</div>
+  <h1>Ablations</h1>
+  <table>
+    <tr><th>Component</th><th>Setting</th><th>Result</th></tr>
+    <tr><td>Expected vs realized coverage \(\pi\)</td><td>Kolmogorov, one swath, longest wait</td><td>\(\Delta\) = −11.8% (expected) vs −11.9% (realized)</td></tr>
+    <tr><td>Hold at \(\varsigma_1\) vs descend to \(\sigma^\star\)</td><td>ERA5 1 h, one or three orbiters</td><td>gate −2 to −6%; \(\sigma^\star\) rule +8 to +24%</td></tr>
+    <tr><td>Descent budget \(B\)</td><td>Kolmogorov, one swath</td><td>\(B = 2\): −7 to −12%; \(B = 4\): −12 to −13%; \(B = 8\): −13 to −25%</td></tr>
+    <tr><td>Point estimate</td><td>fixed lag \(\ell = 0\), one swath</td><td>ensemble mean 2.66 → posterior mean 1.71</td></tr>
+  </table>
+  <p>Expected coverage carries almost all of the information the clock needs; no knowledge of the realized readings is required.</p>
+  <p>Holding at full noise is the key design choice. A larger budget shortens the descent after the gate opens, so more of each wait is spent holding.</p>
+  <p>The posterior-mean estimator helps fast-committing fixed schedules; the gate's own committed samples are already close to it, so its ensemble mean remains its better estimator.</p>
+  <aside class="notes">
+  Four ablations. First, replacing expected coverage by the realised coverage, which no streaming system knows in advance, changes the result by a tenth of a percentage point, so the orbit geometry and reporting rates are enough. Second, holding at full noise versus descending to the intermediate level sigma-star: the intermediate rule loses eight to twenty-four percent to the fixed schedules on hourly ERA5 satellites, while the hold rule wins two to six percent on the same cases. Third, the descent budget: with eight levels per step the descent after the gate opens is shorter, and the gain on one swath grows to as much as twenty-five percent. Fourth, the point estimate: the posterior mean substantially helps fixed schedules at short lags, which is why we always score each schedule with its better estimator.
+  </aside>
+</section>
+
+<!-- ============================================================ 24 -->
+<section class="slide">
+  <div class="sec">Results · Q4</div>
+  <h1>Against classical estimators</h1>
+  <table>
+    <tr><th>RMSE at long waits</th><th class="n">OI (training covariance)</th><th class="n">Diffusion prior, gate</th><th class="n">EnKS (true equations)</th></tr>
+    <tr><td>Kolmogorov, one swath</td><td class="n">2.37</td><td class="n"><b>0.80</b></td><td class="n">0.31</td></tr>
+    <tr><td>Kolmogorov, two swaths</td><td class="n">1.67</td><td class="n"><b>0.48</b></td><td class="n">0.11</td></tr>
+    <tr><td>Kolmogorov, sparse</td><td class="n">1.73</td><td class="n"><b>0.83</b></td><td class="n">0.15</td></tr>
+    <tr><td>ERA5 1 h, stations</td><td class="n">0.595</td><td class="n"><b>0.572</b></td><td class="n">–</td></tr>
+    <tr><td>ERA5 1 h, one orbiter</td><td class="n">0.690</td><td class="n"><b>0.621</b></td><td class="n">–</td></tr>
+    <tr><td>ERA5 1 h, three orbiters</td><td class="n">0.498</td><td class="n"><b>0.428</b></td><td class="n">–</td></tr>
+    <tr><td>ERA5 1 h, stations + orbiters</td><td class="n">0.414</td><td class="n"><b>0.352</b></td><td class="n">–</td></tr>
+    <tr><td>SST, held-out retrievals (K)</td><td class="n"><b>0.395</b></td><td class="n">0.420</td><td class="n">–</td></tr>
+  </table>
+  <p>Against the best linear estimator under the training covariance, the diffusion prior lowers the error by a factor of 2 to 3.5 on Kolmogorov flow and by 4 to 15% on hourly ERA5. The gap is largest where the state has sharp nonlinear structure.</p>
+  <p>The EnKS integrates the exact equations and sits below every data-driven estimate: the value of a perfect dynamical model, which the prior learns only from 32-frame windows.</p>
+  <aside class="notes">
+  Now the prior itself. At long waits, compared with optimal interpolation using the full training covariance, the diffusion prior is two to three and a half times more accurate on Kolmogorov flow and four to fifteen percent more accurate on hourly ERA5. The gap is largest for the turbulent flow, whose vortices and filaments a Gaussian prior smooths away. The ensemble Kalman smoother with the true equations is much better still; it shows the value of a perfect dynamical model, which a purely data-driven prior trained on 32-frame windows does not have. On SST, OI is six percent better than the diffusion ensemble mean on held-out retrievals.
+  </aside>
+</section>
+
+<!-- ============================================================ 25 -->
+<section class="slide">
+  <div class="sec">Results · Q4</div>
+  <h1>Sea surface height: challenge leaderboard</h1>
+  <div class="two">
+    <div>
+      <table>
+        <tr><th>Method</th><th class="n">\(\mu\), four nadirs</th><th class="n">\(\mu\), + SWOT</th></tr>
+        <tr><td>OI (challenge baseline)</td><td class="n">0.83</td><td class="n">–</td></tr>
+        <tr><td>OI (ours, tuned)</td><td class="n">0.909</td><td class="n">0.937</td></tr>
+        <tr><td>DUACS</td><td class="n">0.92</td><td class="n">0.92</td></tr>
+        <tr><td>BFN-QG</td><td class="n">0.92</td><td class="n">–</td></tr>
+        <tr><td>MIOST</td><td class="n">0.93</td><td class="n">0.94</td></tr>
+        <tr><td>4DVarNet</td><td class="n">0.94</td><td class="n">0.95</td></tr>
+        <tr><td>4DVarQG</td><td class="n">0.95</td><td class="n">0.96</td></tr>
+        <tr class="ours"><td>Diffusion posterior mean (ours)</td><td class="n">0.912</td><td class="n">0.933</td></tr>
+      </table>
+    </div>
+    <div style="flex:0.75">
+      <p>One-shot posterior mean of the prior given the readings of a 24-day window.</p>
+      <p><b>Distribution shift.</b> Training is 2013 and the test is autumn 2012, whose domain-mean offset and large-scale anomaly exceed those of the training months.</p>
+      <p>Continued training at a lower learning rate, with random large-scale offsets and trends added to the training windows, raises \(\mu\) from 0.894 to 0.912 (checkpoint and window chosen on December 2012).</p>
+    </div>
+  </div>
+  <aside class="notes">
+  On the SSH challenge we score the one-shot posterior mean of the prior given a 24-day window of readings. It reaches mu of 0.912 with four nadirs, above our tuned OI and close to the operational DUACS product, below the best learned methods such as 4DVarNet. The main difficulty here was distribution shift: the challenge trains on 2013 and tests on autumn 2012, which has a larger large-scale anomaly. Continued training at a lower learning rate with random large-scale offsets in the training windows raised mu from 0.894 to 0.912. All selection was done on December 2012, a month outside both training and test.
+  </aside>
+</section>
+
+<!-- ============================================================ 26 -->
+<section class="slide">
+  <div class="sec">Conclusion</div>
+  <h1>Conclusion</h1>
+  <ol>
+    <li>Giving every cell its own diffusion noise level turns the commit decision of a streaming sampler into a per-cell clock; readings enter as cells at their measurement noise, so one denoiser forecasts, filters and smooths.</li>
+    <li>The information gate \(g = \frac12 \log (P^f / P^s)\), computed from the prior's own look-ahead ensemble and an expected-coverage ETKF, holds each cell at full noise until its expected readings have arrived.</li>
+    <li>At equal mean wait, the gate lowers the error of the best fixed schedule by 12–13% under one swath, 4–6% under one polar orbiter on hourly ERA5 and 3–7.5% for a six-hourly station network, and matches it under dense coverage.</li>
+    <li>The diffusion prior is 2–3.5× more accurate than OI on Kolmogorov flow and 4–15% on hourly ERA5, and reaches \(\mu = 0.912\) on the 2020a SSH challenge.</li>
+  </ol>
+  <aside class="notes">
+  To conclude. Per-cell noise levels turn the question of when to commit into the question of how fast each cell's clock runs, and readings fit into the same noise map. The gate measures the value of waiting with the prior's own ensemble and the known coverage, and keeps cells empty until the readings they wait for arrive. It helps most where coverage is predictable and sparse, and reduces to the fixed schedules when coverage is dense. And the diffusion prior is clearly better than a linear Gaussian estimator under the same training data.
+  </aside>
+</section>
+
+<!-- ============================================================ 27 -->
+<section class="slide">
+  <div class="sec">Future work</div>
+  <h1>Future work</h1>
+  <ul>
+    <li><b>Short waits.</b> Below a wait of about 4 h on hourly ERA5, every diffusion schedule is behind OI: samples committed after few denoising steps are poor context. Faster or distilled samplers, and better commitment-time estimators.</li>
+    <li><b>Hybrid priors.</b> The perfect-model EnKS is far ahead on Kolmogorov flow. Combine the diffusion prior with a dynamical model or a learned emulator over longer horizons.</li>
+    <li><b>Robustness to distribution shift.</b> The SSH gap between training and test years; larger training sets and shift-aware augmentation.</li>
+    <li><b>Cheaper gates.</b> Amortize \(g_{s,i}\) with a network on the coverage and the ensemble statistics, replacing the five look-ahead calls per step.</li>
+    <li><b>Operational data.</b> Real station records and real orbits for ERA5; real along-track altimetry; a formal treatment of the gate as an optimal-stopping rule.</li>
+  </ul>
+  <aside class="notes">
+  Several directions follow. Short waits are the weak spot of every diffusion schedule: on hourly ERA5 they lose to OI below about four hours, because samples committed after few denoising steps make poor context; faster samplers or better commitment-time estimates should help. The gap to the perfect-model smoother suggests hybrid priors that include dynamics. The SSH results show sensitivity to the shift between training and test years. The look-ahead ensemble could be amortised by a small network. And the natural next step is to run on real observing systems end to end, and to analyse the gate formally as an optimal stopping rule. Thank you.
+  </aside>
+</section>
+
+<div class="foot" id="ctr"></div>
+<script>
+  const S = [...document.querySelectorAll('.slide')];
+  let i = 0;
+  function show(k) { i = Math.max(0, Math.min(S.length - 1, k)); S.forEach((s, j) => s.classList.toggle('on', j === i)); document.getElementById('ctr').textContent = (i + 1) + ' / ' + S.length; history.replaceState(null, '', '#' + (i + 1)); }
+  document.addEventListener('keydown', e => {
+    if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) show(i + 1);
+    if (['ArrowLeft', 'PageUp', 'Backspace'].includes(e.key)) show(i - 1);
+    if (e.key === 'Home') show(0);
+    if (e.key === 'End') show(S.length - 1);
+    if (e.key === 'n') document.body.classList.toggle('shownotes');
+  });
+  document.addEventListener('click', e => { if (!e.target.closest('.notes')) show(e.clientX > innerWidth / 3 ? i + 1 : i - 1); });
+  show(Math.max(0, parseInt(location.hash.slice(1) || '1', 10) - 1));
+</script>
+</body>
+</html>

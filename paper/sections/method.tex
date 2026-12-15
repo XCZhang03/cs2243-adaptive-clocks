@@ -1,0 +1,74 @@
+\section{Method}
+\label{sec:method}
+
+We first set up streaming assimilation as a problem of choosing when each cell commits (\cref{sec:setup}). We then describe a diffusion prior in which every cell carries its own noise level and observations enter through that noise level (\cref{sec:prior}), the streaming sampler that advances these per-cell clocks (\cref{sec:sampler}), and the information gate that decides how fast each clock runs (\cref{sec:gate}). \Cref{sec:estimate} turns the committed samples into point estimates.
+
+\subsection{Streaming assimilation as a commitment problem}
+\label{sec:setup}
+
+Let $x_t \in \mathbb{R}^{N}$ denote the state on a grid of $N$ cells at step $t$. At every step the observing system delivers readings $y_{t,i} = x_{t,i} + e_{t,i}$ with $e_{t,i} \sim \mathcal{N}(0, r^2)$ on a subset $O_t$ of cells. The coverage is uneven in both space and time: a satellite swath covers a band of cells, clouds remove parts of it, and a station reports at a fixed location. We assume that the observing system comes with an \emph{expected coverage} $\pi_{t,i} \in [0,1]$, the probability that cell $i$ is read at step $t$, which is available before the readings arrive. For an altimeter it is the known ground track, for an infrared sensor it is the orbit geometry multiplied by the climatological frequency of clear sky, and for a station network it is the reporting rate.
+
+A streaming estimator emits a final value $\hat{x}_{s,i}$ for every cell at some step $c_{s,i} \geq s$ and never revises it. We call $w_{s,i} = c_{s,i} - s$ the \emph{wait} of the cell. The estimator may use every reading up to step $c_{s,i}$, so a longer wait gives a better estimate at the cost of latency. We compare estimators by their error at a given mean wait, which turns the choice of a commitment rule into a trade-off curve. A fixed-lag smoother corresponds to $w_{s,i} = \ell$ for all cells; our goal is a rule that spends the same mean wait where it buys the most information.
+
+\subsection{A diffusion prior with per-cell noise levels}
+\label{sec:prior}
+
+We model a window of $L$ consecutive frames with a denoiser $D_\theta(z, \sigma)$ that receives a noisy window $z \in \mathbb{R}^{L \times N}$ together with a noise map $\sigma \in [0, \infty]^{L \times N}$ of the same shape, and predicts the clean window. For a cell with noise level $\sigma_{s,i}$ the input is $z_{s,i} = x_{s,i} + \sigma_{s,i}\,\epsilon_{s,i}$; a level of zero marks a committed cell that serves as clean context, and an infinite level marks an empty cell about which the input carries no information. By Tweedie's formula, the optimal denoiser returns the posterior mean $\E[x \mid z]$ under the per-cell Gaussian corruption~\citep{efron2011tweedie}.
+
+This parameterization gives observations a natural place in the model. A reading $y_{s,i}$ with error $r$ has exactly the distribution of a noisy cell at level $r$, so it enters the window as $z_{s,i} = y_{s,i}$ with $\sigma_{s,i} = r$, and the reading itself becomes the conditioning signal. When a cell already holds a sample at level $\sigma$ and a reading arrives, the two independent Gaussian views fuse into one at level $(\sigma^{-2} + r^{-2})^{-1/2}$. The same network therefore performs forecasting (empty future frames), filtering (readings in the newest frame), smoothing (readings in later frames) and denoising, depending only on the noise map.
+
+We train $D_\theta$ with the weighted denoising loss of EDM~\citep{karras2022elucidating}, sampling noise maps that resemble the states the sampler visits. A training map combines frame-level noise that grows with frame age, spatially smooth per-cell perturbations of that noise, maps in which each cell holds at full noise for a random number of frames before descending, committed context at zero noise, empty future frames and synthetic sensor masks whose cells are fused with a reading at level $r$. The sensor masks imitate the geometry of each observing system, for instance moving bands for swaths or thresholded smooth fields for clouds, and are generated independently of the test coverage.
+
+\subsection{Streaming with per-cell clocks}
+\label{sec:sampler}
+
+The sampler keeps the newest $N_\text{live}$ frames \emph{live} and every older frame committed. Noise levels lie on a decreasing grid $\sigma_{\max} = \varsigma_1 > \dots > \varsigma_K > \varsigma_{K+1} = 0$. When frame $t$ arrives, its observed cells enter at level $r$ and its other cells start empty. A clock rule then assigns every live cell a target level $\tau_{s,i}$, and the sampler moves each cell toward its target one grid level per denoiser call with the ancestral update
+\begin{equation}
+z' = \tfrac{\sigma'^2}{\sigma^2}\, z + \Big(1 - \tfrac{\sigma'^2}{\sigma^2}\Big) D_\theta(z, \sigma) + \sigma' \sqrt{1 - \tfrac{\sigma'^2}{\sigma^2}}\; \epsilon,
+\label{eq:ancestral}
+\end{equation}
+applied elementwise, where $\sigma$ and $\sigma'$ are the current and next level of the cell. Cells that reach zero are committed and stay fixed as context. An ensemble of $M$ members runs in parallel, one sample per member.
+
+Two fixed schedules serve as references. The \emph{fixed-lag} schedule lowers the level of a frame of age $a$ to grid index $\lceil (a+1) K / (\ell + 1) \rceil$, so every cell commits at age $\ell$, as in rolling diffusion. The \emph{wait-then-descend} schedule holds every cell at full noise and then descends by $B$ grid levels per step so that it commits at age $D$; it lets readings accumulate before any denoising begins. Both schedules give every cell the same wait. The adaptive clock keeps the descent of wait-then-descend and replaces the common holding time with a per-cell decision.
+
+\subsection{The information gate}
+\label{sec:gate}
+
+A live cell should keep waiting while the readings expected over the next steps would still change it. We measure this by the expected information gain of the upcoming readings,
+\begin{equation}
+g_{s,i} = \tfrac{1}{2} \log \frac{P^f_{s,i}}{P^s_{s,i}},
+\label{eq:gain}
+\end{equation}
+where $P^f_{s,i}$ is the current variance of the cell and $P^s_{s,i}$ its expected variance after the readings of the next $H$ frames have been assimilated. The \emph{information gate} holds cell $(s,i)$ at full noise while $g_{s,i} > \varepsilon$ and otherwise lets it descend by $B$ levels per step; a deadline commits every cell before its frame leaves the live window. The threshold $\varepsilon$ sets the trade-off between wait and error, playing the role of the lag in a fixed schedule.
+
+Holding at full noise is a deliberate choice. A cell that has descended partway already carries a sampled value that the denoiser treats as partial evidence, so a reading that arrives afterwards has less influence on it. By keeping the cell empty until the expected information has arrived, the gate lets every reading enter with full weight. Once the gate opens, the descent follows the same budget as wait-then-descend, so the two rules differ only in when each cell starts.
+
+Both variances in \cref{eq:gain} come from the diffusion prior. At every step we extend the window $H$ frames into the future and draw a short look-ahead ensemble: starting from the current live state, the members descend on a coarse grid of a few noise levels, which yields $M$ joint samples of the live cells and of the future frames. Let $a_{s,i} \in \mathbb{R}^M$ collect the centered ensemble values of a live cell, scaled by $(M-1)^{-1/2}$, so that $P^f_{s,i} = \|a_{s,i}\|^2$, and let $b_{u,j}$ do the same for a future cell. Treating the readings of future cell $(u,j)$ as linear observations with expected precision $\pi_{u,j}/r^2$, the ensemble transform Kalman filter~\citep{bishop2001adaptive} gives
+\begin{equation}
+P^s_{s,i} = a_{s,i}^\top \Big( I + \sum_{u,j} \rho_{ij}\, \kappa_{su}\, \tfrac{\pi_{u,j}}{r^2}\, b_{u,j} b_{u,j}^\top \Big)^{-1} a_{s,i},
+\label{eq:posterior}
+\end{equation}
+where $\rho_{ij}$ is a Gaussian spatial localization and $\kappa_{su} = \exp(-(u-s)^2 / 2\tau^2)$ a temporal localization. Localization in time matters in practice: with a finite ensemble, spurious correlations between a live cell and distant future frames overstate the value of waiting, and the temporal taper removes this bias. The expected coverage $\pi$ enters only through the precision weights, so the gate plans around a satellite's next pass or a station's reporting rate before the readings arrive.
+
+\begin{algorithm}[t]
+\caption{Streaming assimilation with adaptive diffusion clocks}
+\label{alg:sampler}
+\begin{algorithmic}
+\REQUIRE denoiser $D_\theta$, readings $\{y_t, O_t\}$, expected coverage $\pi$, threshold $\varepsilon$, budget $B$
+\FOR{$t = 1, 2, \dots$}
+  \STATE Append frame $t$: $\sigma_{t,i} \leftarrow r$, $z_{t,i} \leftarrow y_{t,i}$ for $i \in O_t$; $\sigma_{t,i} \leftarrow \infty$ otherwise
+  \STATE Draw a look-ahead ensemble over the live frames and the next $H$ frames
+  \STATE Compute $P^f$, $P^s$ (\cref{eq:posterior}) and the gain $g$ (\cref{eq:gain}) for every live cell
+  \STATE Set targets: $\tau_{s,i} \leftarrow \sigmax$ if $g_{s,i} > \varepsilon$, else descend by $B$ levels; commit at the deadline
+  \WHILE{some live cell has $\sigma_{s,i} > \tau_{s,i}$}
+    \STATE Lower those cells by one grid level with \cref{eq:ancestral}
+  \ENDWHILE
+  \STATE Emit the estimates of the cells that reached $\sigma = 0$
+\ENDFOR
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Point estimates at commitment}
+\label{sec:estimate}
+
+The ensemble mean of the committed samples is the default point estimate. We also evaluate a commitment-time posterior mean: when a cell commits, the denoiser receives the window with every live frame reset to its readings alone and returns $\E[x_{s,i} \mid \text{readings up to } c_{s,i}]$ in a single call, averaged over the committed context of the members. This estimator removes the sampling noise of the committed values, which matters most for schedules that commit cells after only a few denoising steps. In every comparison, each schedule is scored with whichever of the two estimators gives it the lower error.
