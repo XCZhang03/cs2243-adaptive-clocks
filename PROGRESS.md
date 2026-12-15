@@ -9,7 +9,7 @@ The method, five test beds, the classical references and a full paper draft are 
 - **Method.** One streaming sampler (`adc/core.py`) for all test beds. Every cell has its own noise level. Readings enter at their measurement noise. The gated clock holds a cell at full noise while the expected information gain from the next H frames exceeds ε, then descends B levels per step. The gain comes from a look-ahead ensemble of the diffusion prior, weighted by the expected coverage, with spatial and temporal localisation.
 - **Fair comparison.** Every clock point is compared with the lower envelope of fixed-lag and wait-then-descend schedules at its own mean wait (`python -m adc.compare`). With `rmse,rmse_rb`, each schedule is scored with its better estimator: the ensemble mean, or the commitment-time posterior mean.
 - **Paper draft.** `paper/` (ICML 2026 template, `main.pdf`, 10 pages with appendix).
-- **Talk.** `artifacts/talk/adaptive_diffusion_clocks_talk.html` (18 slides, about 20 minutes; self-contained, arrow keys to navigate).
+- **Talk.** `artifacts/talk/adaptive_diffusion_clocks_talk.html` (27 slides, about 20 minutes; motivation, method, settings, results, conclusion, future work). Self-contained with KaTeX math; arrow keys navigate, `n` shows the script. The script is also in `artifacts/talk/talk_script.md`; rebuild with `python artifacts/talk/build.py`.
 - **Results.** `results/*.csv` holds one row per (run, method, setting, observing system), averaged over test groups. All paper numbers come from these files and `results/ssh_offline.md`.
 
 ## Main results
