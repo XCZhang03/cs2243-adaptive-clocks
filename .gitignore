@@ -14,3 +14,12 @@ board/claims/
 board/.seen/
 # personal scratch
 work/
+# LaTeX build files (main.pdf is kept)
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.log
+paper/*.out
+# Slurm logs
+*.out
+*.err

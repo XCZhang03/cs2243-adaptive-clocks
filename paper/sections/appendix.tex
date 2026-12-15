@@ -1,0 +1,34 @@
+\section{Test beds}
+\label{app:testbeds}
+
+\paragraph{Kolmogorov flow.} We integrate the two-dimensional incompressible Navier--Stokes equations in vorticity form on the periodic box $[0, 2\pi]^2$ with Reynolds number 1000, forcing wavenumber 4 and linear drag 0.1, using a pseudo-spectral solver at $256^2$ with a semi-implicit Runge--Kutta scheme, and store snapshots every 0.2 time units after spectral truncation to $64^2$. The data contain 1024 trajectories of 128 frames; 896 train the prior, 32 serve for validation and six test trajectories per observing system are used for evaluation. A swath is a band of eight columns moving five columns per frame (one swath) or two such bands moving at $+5$ and $-7$ columns per frame (two swaths), with 30\% of the band cells dropped at random; the sparse system reads 3\% of the cells at random every frame. The reading noise is $r = 0.1$ in standardized units. The window has $L = 32$ frames, of which up to 16 are live and 8 are empty future frames for the look-ahead.
+
+\paragraph{ERA5.} The six-hourly test bed uses ERA5 2 m temperature at $5.625^\circ$ over a $16 \times 8$ region of the North Atlantic and Europe, with anomalies relative to an annual and diurnal harmonic climatology; it trains on 1979--2018, validates on 2019--2020 and tests on six periods of 2021. The hourly test bed uses $1.5^\circ$ resolution on a $32 \times 64$ grid of the same region with 48-frame windows, of which up to 24 are live and 12 are future frames, and tests on three two-week periods of 2021. Land stations report with probability 0.5 per hour and ships with probability 0.04. Polar orbiters follow sun-synchronous orbits with a period of 101 minutes, a 2400 km swath and 50\% clear sky; the three-orbiter system uses equator crossings at 13:30, 21:30 and 05:30 local time. The reading noise is 0.2 in standardized units.
+
+\paragraph{Sea surface temperature.} The prior trains on daily MUR L4 anomalies over a $96 \times 96$ Gulf Stream box at $0.1^\circ$ from 2003 to 2021 and validates on 2022--2023. The test assimilates the real ACSPO L3S clear-sky retrievals of 2024 in six 60-day segments; 20\% of the retrievals, in blocks of $8 \times 8$ cells, are held out and used only for scoring. The reading noise is the root-mean-square difference between retrievals and MUR. Training masks are synthetic clouds: spatially smooth, temporally persistent random fields thresholded at a random cloud fraction. The expected coverage is the per-cell, per-month clear-sky frequency of 2022--2023.
+
+\paragraph{Sea surface height.} We follow the 2020a ocean data challenge: the NATL60 Gulf Stream simulation, along-track altimetry from TOPEX/Poseidon, Jason-1, Geosat-2 and Envisat, optionally with the nadir and wide-swath KaRIn data of SWOT, a 21-day spin-up and an evaluation from 22 October to 2 December 2012 on the challenge grid with the challenge metric. The prior trains on the reference fields of 2 January to 30 September 2013, with observation masks taken from the along-track geometry of the full year and shifted in time. The sampler runs on a $200 \times 200$ grid at $0.05^\circ$. Model selection uses December 2012. The streaming comparison in \cref{tab:main} uses an earlier prior trained on the same data; \cref{tab:ssh} reports the final prior.
+
+\section{Model and sampler}
+\label{app:model}
+
+All priors except the six-hourly ERA5 one are three-dimensional U-Nets that downsample in space and keep the full time axis, with residual blocks of time-dilated $3 \times 3 \times 3$ convolutions; the per-cell noise levels enter as an input map, and the network is preconditioned per cell as in EDM. The Kolmogorov, ERA5 hourly and SST priors use a base width of 32 with channel multipliers $(1, 2, 4, 8)$; the SSH prior uses a base width of 48; the six-hourly ERA5 prior is a residual three-dimensional convolutional network over 24 frames. Static fields (land mask, latitude) and calendar features enter as extra inputs where available. Training uses AdamW with a one-cycle learning-rate schedule and an exponential moving average of the weights. For SSH, the final prior continues training from an intermediate checkpoint at a learning rate of $10^{-4}$ for 12{,}000 steps, adding to each training window a random domain offset with a linear trend in time and a smooth random large-scale field of amplitude 0.2 in standardized units.
+
+The noise grid has 15 levels spaced geometrically from 10 to 0.01, followed by zero. Ensembles have 32 members. The look-ahead ensemble descends on the levels $(10, 3, 1, 0.3, 0.1, 0)$ over the live frames and the future frames. Spatial localization is Gaussian with a length of four cells, and temporal localization uses $\tau$ of three frames for Kolmogorov and SSH, two days for SST, six hours for hourly ERA5 and two steps for six-hourly ERA5. The gate uses a budget of four levels per step and commits every cell at age 15 at the latest. Fixed lags range from 0 to 15 steps and wait-then-descend deadlines from 2 to 15 steps.
+
+\section{Classical estimators}
+\label{app:classical}
+
+\paragraph{Optimal interpolation.} The covariance is the biased space-time autocovariance of mean-removed training windows, computed on a zero-padded grid so that its circulant embedding is positive semi-definite; periodic domains are left unpadded in space. For each frame and lag, OI uses every reading from the previous 16 (hourly ERA5: 24) frames up to the lag and solves the normal equations by conjugate gradients with FFT-based products. For SSH, OI uses a Gaussian covariance with a length scale of $1^\circ$ and a time scale of 7 days around the training mean, with readings averaged in $0.2^\circ$ daily bins.
+
+\paragraph{Ensemble Kalman smoother.} The forecast model integrates the generating equations at $128^2$. Sixty-four members start from random training frames. The analysis is a stochastic ensemble Kalman filter with perturbed readings, Gaspari--Cohn localization and relaxation to prior spread, applied to the truncated $64^2$ field; the fixed-lag smoother updates the stored ensembles of the previous 15 frames with the same innovations. We report the best of localization radii $\{4, 8, 16\}$ cells and relaxation factors $\{0.3, 0.7\}$ for each observing system.
+
+\section{Where the clock waits on real orbits}
+\label{app:era5h}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{figures/era5h_mechanism.png}
+\caption{Adaptive clock on hourly ERA5 with one polar orbiter. Left: wait of every committed cell along one row over time, with observed cells outlined. Middle: mean wait against the time to the cell's next expected pass, with the constant wait of the fixed schedule at the same mean. Right: RMSE of the final estimate per bin.}
+\label{fig:era5h}
+\end{figure}

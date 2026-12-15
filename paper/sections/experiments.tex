@@ -1,0 +1,129 @@
+\section{Experiments}
+\label{sec:experiments}
+
+Our experiments address three questions. \emph{Does a per-cell clock lower the error of fixed schedules at the same mean wait} (\cref{sec:main})? \emph{Where does the clock spend its wait} (\cref{sec:where})? \emph{How does the learned prior compare with classical estimators} (\cref{sec:classical})? \Cref{sec:ablations} studies the components of the gate.
+
+\subsection{Test beds}
+\label{sec:testbeds}
+
+The five test beds range from an idealized flow with fully controlled observations to real satellite data, and each trains its own diffusion prior on data disjoint from the test period. \emph{Kolmogorov flow} is two-dimensional turbulence at Reynolds number 1000 on a $64 \times 64$ periodic grid, the setting of score-based data assimilation~\citep{rozet2023score,kochkov2021machine}; it is observed by one band that sweeps across the domain (\emph{one swath}), by two bands moving in opposite directions (\emph{two swaths}), or by 3\% of the cells at random (\emph{sparse}). \emph{ERA5} provides near-surface temperature~\citep{hersbach2020era5} over the North Atlantic and Europe at six-hourly and at hourly resolution, observed by simulated land stations and ships, by one or three sun-synchronous polar orbiters with partial cloud cover, or by both. \emph{Sea surface temperature} (SST) uses real ACSPO L3S clear-sky retrievals over the Gulf Stream for one year, with the cloud mask of the actual retrievals, a prior trained on the MUR analysis~\citep{chin2017multi}, and a fifth of the retrievals held out in blocks for scoring. \emph{Sea surface height} (SSH) is the 2020a ocean data challenge~\citep{leguillou2021mapping}: mapping the Gulf Stream from simulated along-track altimetry of four nadir altimeters, optionally with the wide swath of SWOT, scored with the challenge metric $\mu$, one minus the normalized root-mean-square error, so higher is better. The expected coverage is the orbit geometry for satellites, the reporting rate for stations and the 2022--2023 clear-sky climatology for SST clouds. The appendix lists grids, windows, networks and training details.
+
+All methods use the same diffusion prior, ensemble size and noise grid within a test bed. We sweep the lag $\ell$ of the fixed-lag schedule, the deadline $D$ of wait-then-descend and the threshold $\varepsilon$ of the gate, and we compare each gate setting against the lower envelope of both fixed schedules, linearly interpolated at the gate's own mean wait. This envelope is the best that any fixed schedule achieves at that latency.
+
+\subsection{Adaptive clocks against fixed schedules}
+\label{sec:main}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/curves.pdf}
+\vspace{-6mm}
+\caption{Error against mean wait per cell for fixed-lag, wait-then-descend and adaptive-clock schedules on four test beds; each point is one setting of $\ell$, $D$ or $\varepsilon$. The adaptive clock reaches a given error with a shorter wait, or a lower error at the same wait, on every test bed with predictable coverage.}
+\label{fig:curves}
+\end{figure*}
+
+\begin{table}[t]
+\centering
+\caption{Change in error of the adaptive clock relative to the best fixed schedule at the same mean wait (negative is better), at threshold $\varepsilon = 0.03$ and over the full sweep of $\varepsilon$. SST is scored on held-out retrievals; SSH uses RMSE on the challenge grid.}
+\label{tab:main}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{llrr}
+\toprule
+Test bed & Observing system & $\varepsilon = 0.03$ & Range \\
+\midrule
+\multirow{3}{*}{Kolmogorov} & one swath & $-12.0\%$ & $[-13.2, -11.8]$ \\
+ & two swaths & $-3.3\%$ & $[-9.1, -1.0]$ \\
+ & sparse & $-2.7\%$ & $[-3.3, -1.1]$ \\
+\midrule
+\multirow{4}{*}{ERA5, 6 h} & stations & $-5.3\%$ & $[-7.5, -2.8]$ \\
+ & one orbiter & $-0.9\%$ & $[-1.6, -0.6]$ \\
+ & three orbiters & $-0.9\%$ & $[-0.9, +3.7]$ \\
+ & stations + orb. & $-0.9\%$ & $[-0.9, +4.9]$ \\
+\midrule
+\multirow{4}{*}{ERA5, 1 h} & one orbiter & $-5.7\%$ & $[-5.7, -3.8]$ \\
+ & three orbiters & $-2.1\%$ & $[-4.3, -2.1]$ \\
+ & stations & $-1.0\%$ & $[-1.0, +6.7]$ \\
+ & stations + orb. & $+0.5\%$ & $[-0.4, +1.6]$ \\
+\midrule
+SST & real clouds & $0.0\%$ & $[-6.1, +0.2]$ \\
+\midrule
+\multirow{2}{*}{SSH} & four nadirs & $+3.6\%$ & $[-11.6, +3.6]$ \\
+ & four nadirs + SWOT & $-0.6\%$ & $[-11.3, +2.4]$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\Cref{fig:curves} and \cref{tab:main} compare the adaptive clock with the best fixed schedule at matched latency. The largest gains appear where coverage arrives in predictable passes and leaves long gaps in between. When a single swath sweeps the Kolmogorov flow, the clock lowers the error by 12--13\% across the whole range of waits; for instance, at a mean wait of 9.8 frames it reaches an RMSE of 0.80, lower than the 0.87 that the best fixed schedule reaches after 15 frames. One polar orbiter over hourly ERA5 temperature gives the same picture, with 4--6\% lower error at every threshold, and the six-hourly station network yields 3--7.5\% lower error. As coverage becomes denser, the value of waiting becomes uniform across cells and the clock converges to the fixed schedules: with two swaths, three orbiters or stations combined with orbiters, the gains shrink to a few percent and the extreme thresholds trade places with the best schedule. On SST the clouds make coverage hard to predict, and the clock gives its gain at short waits ($-6.1\%$ at 2.8 days), where the choice of which cells to hold matters most.
+
+On SSH the adaptive clock lowers the error by 11\% at a mean wait of five days and stays within a few percent of the best schedule at longer waits.
+
+\subsection{Where the clock waits}
+\label{sec:where}
+
+\Cref{fig:mechanism} opens the clock on Kolmogorov flow at a mean wait of six frames. The wait follows the geometry of the swaths: the cells observed in the current frame commit after about two frames, the cells that a swath reaches three to ten frames later wait seven to eight frames so that the pass arrives before they commit, and the cells beyond the next pass commit earlier again because waiting for them buys little. Both fixed schedules spend seven frames on every cell. The redistribution lowers the error in every bin, including the bins where the clock waits less than the fixed schedules; for the cells observed in the current frame, for instance, the RMSE drops from 0.37 to 0.27.
+
+The same behaviour appears on real orbits (\cref{fig:era5h} in the appendix). On hourly ERA5 with one polar orbiter at a mean wait of 12 hours, the cells one to two hours before their next expected pass wait longest, about 15 hours, so that the pass arrives before they commit, and the clock lowers or matches the error of wait-then-descend in every bin of time to the next pass. Since the gate uses the expected coverage, it also waits for a pass whose reading clouds later remove. The variance of the wait is dominated by the space-time pattern of the orbit for satellites and by the static station layout for the station network.
+
+\subsection{Comparison with classical estimators}
+\label{sec:classical}
+
+\begin{table}[t]
+\centering
+\caption{RMSE at long waits against classical estimators. OI uses the space-time covariance of the training data and every reading up to the same wait. The ensemble Kalman smoother (EnKS) integrates the equations that generated the Kolmogorov data. Kolmogorov in vorticity units, ERA5 and SST in kelvin.}
+\label{tab:classical}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llrrr}
+\toprule
+Test bed & System & OI & Ours & EnKS \\
+\midrule
+\multirow{3}{*}{Kolmogorov} & one swath & 2.37 & 0.80 & 0.31 \\
+ & two swaths & 1.67 & 0.48 & 0.11 \\
+ & sparse & 1.73 & 0.83 & 0.15 \\
+\midrule
+\multirow{4}{*}{ERA5, 1 h} & stations & 0.595 & 0.572 & -- \\
+ & one orbiter & 0.690 & 0.621 & -- \\
+ & three orbiters & 0.498 & 0.428 & -- \\
+ & stations + orbiters & 0.414 & 0.352 & -- \\
+\midrule
+SST & real clouds & 0.395 & 0.420 & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{SSH mapping challenge 2020a, score $\mu$ (higher is better). Reference methods from the challenge leaderboard; our OI uses the training-period covariance model with the same scoring code as ours.}
+\label{tab:ssh}
+\small
+\begin{tabular}{lcc}
+\toprule
+Method & Four nadirs & + SWOT \\
+\midrule
+OI (challenge baseline) & 0.83 & -- \\
+OI (ours, tuned) & 0.909 & 0.937 \\
+DUACS & 0.92 & 0.92 \\
+BFN-QG & 0.92 & -- \\
+MIOST & 0.93 & 0.94 \\
+4DVarNet & 0.94 & 0.95 \\
+4DVarQG & 0.95 & 0.96 \\
+\midrule
+Diffusion posterior mean (ours) & 0.912 & 0.933 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\Cref{tab:classical} places the diffusion prior among classical estimators at long waits. Optimal interpolation with the full space-time covariance of the training data is the best linear estimator under that covariance, and the diffusion prior lowers its error by a factor of two to three and a half on Kolmogorov flow and by 4--15\% on hourly ERA5. The gap is largest where the state has sharp nonlinear structure, such as the vortices and filaments of the turbulent flow, which a Gaussian prior smooths away. The ensemble Kalman smoother, which integrates the exact equations of the flow, is lower still; it marks the value of a perfect dynamical model, which the purely data-driven prior learns only from 32-frame windows. On SST, OI with the training covariance is 6\% lower than the diffusion ensemble mean on held-out retrievals.
+
+On the altimetry challenge (\cref{tab:ssh}), the one-shot posterior mean of the diffusion prior, conditioned on the readings of a 24-day window, reaches $\mu = 0.912$ with four nadirs, above our tuned OI and the challenge's OI baseline and close to the operational DUACS product. Two training choices close the gap to OI. The 2020a challenge trains on 2013 and tests on the autumn of 2012, whose large-scale anomaly and domain-mean offset exceed those of the training months; continued training at a lower learning rate with random large-scale offsets added to the training windows raises $\mu$ from 0.894 to 0.912, with the checkpoint and the window placement chosen on December 2012, a month outside both the training and the test period.
+
+\subsection{Ablations}
+\label{sec:ablations}
+
+\emph{Expected against known coverage.} The gate plans with the expected coverage. Replacing it with the realized coverage, which no streaming system knows in advance, changes the Kolmogorov results by less than one percentage point (for instance $-11.9\%$ against $-11.8\%$ on one swath at the longest wait), so the orbit geometry and reporting rates carry nearly all of the information the clock needs.
+
+\emph{Gate against a variance target.} An earlier rule descended each cell to the noise level at which the remaining expected gain equals $\varepsilon$, so cells descended partway while they waited. On hourly ERA5 with one or three orbiters, this rule loses to the fixed schedules by 8--24\%, whereas the gate, which holds cells at full noise, lowers their error by 2--6\%. Partially denoised cells treat later readings as weaker evidence, which is why the gate keeps cells empty until the expected information has arrived.
+
+\emph{Descent budget.} With a budget of two noise levels per step, the gate still lowers the error on one swath by 7--12\%; with eight levels per step, the gain on one swath grows to 13--25\%. A larger budget makes the descent after the gate opens shorter, so more of each cell's wait is spent holding for readings.
+
+\emph{Point estimate.} The commitment-time posterior mean lowers the error of the fixed schedules substantially at short waits, for instance from 2.66 to 1.71 at zero lag on one swath, because these schedules commit samples after few denoising steps. The adaptive clock's committed samples are already close to the posterior mean, and its ensemble mean remains the better estimator, so the gains in \cref{tab:main} hold with each schedule scored by its best estimator.

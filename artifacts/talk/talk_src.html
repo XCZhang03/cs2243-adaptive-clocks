@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Adaptive Diffusion Clocks</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; height: 100%; background: #f4f4f1; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; color: #222; }
+  .slide { display: none; box-sizing: border-box; width: 100vw; height: 100vh; padding: 6vh 7vw; background: #fdfdfb; flex-direction: column; }
+  .slide.on { display: flex; }
+  h1 { font-size: 5.2vh; font-weight: 600; margin: 0 0 3.5vh 0; letter-spacing: -0.01em; }
+  h1.big { font-size: 6.4vh; margin-top: 22vh; }
+  .sub { font-size: 3vh; color: #555; margin-top: 1vh; }
+  p, li { font-size: 3.2vh; line-height: 1.45; margin: 0 0 1.6vh 0; }
+  ul { margin: 0; padding-left: 3.2vh; }
+  .muted { color: #666; }
+  .blue { color: #1f6fc5; }
+  .orange { color: #d9611f; }
+  .fig { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+  .fig img { max-width: 100%; max-height: 100%; }
+  .two { display: flex; gap: 5vw; flex: 1; min-height: 0; align-items: center; }
+  .two > div { flex: 1; }
+  .eq { font-family: "Cambria Math", "Times New Roman", serif; font-size: 3.6vh; margin: 2vh 0 2.5vh 2vw; }
+  table { border-collapse: collapse; font-size: 2.8vh; }
+  td, th { padding: 0.9vh 1.6vw; border-bottom: 1px solid #ddd; text-align: left; }
+  th { font-weight: 600; border-bottom: 2px solid #999; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.ours td { font-weight: 600; }
+  .foot { position: fixed; right: 2.5vw; bottom: 2vh; font-size: 1.8vh; color: #999; }
+  svg text { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
+</style>
+</head>
+<body>
+
+<section class="slide">
+  <h1 class="big">Adaptive Diffusion Clocks<br>for Streaming Data Assimilation</h1>
+  <div class="sub">Runhan Huang, Hang Le, Sarah Liaw, Chloe Su, Xiangcheng Zhang</div>
+  <div class="sub muted">Harvard University</div>
+</section>
+
+<section class="slide">
+  <h1>Data assimilation, as it happens</h1>
+  <div class="two">
+    <div>
+      <p>We want a map of the ocean or the atmosphere, every hour or every day.</p>
+      <p>Observations arrive as a stream, and they are uneven:</p>
+      <ul>
+        <li>a polar orbiter paints a narrow swath</li>
+        <li>clouds hide parts of every image</li>
+        <li>stations report from fixed places</li>
+      </ul>
+    </div>
+    <div>
+      <svg viewBox="0 0 400 300" width="100%">
+        <rect x="20" y="20" width="360" height="260" fill="none" stroke="#bbb"/>
+        <polygon points="150,20 230,20 170,280 90,280" fill="#1f6fc5" fill-opacity="0.18" stroke="#1f6fc5"/>
+        <ellipse cx="180" cy="130" rx="38" ry="22" fill="#fdfdfb" stroke="#999" stroke-dasharray="4 3"/>
+        <text x="160" y="135" font-size="13" fill="#777">cloud</text>
+        <g fill="#d9611f"><circle cx="300" cy="80" r="5"/><circle cx="330" cy="150" r="5"/><circle cx="280" cy="220" r="5"/><circle cx="60" cy="70" r="5"/></g>
+        <text x="236" y="40" font-size="14" fill="#1f6fc5">swath, moving east</text>
+        <text x="285" y="250" font-size="14" fill="#d9611f">stations</text>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <h1>Every estimate has a wait</h1>
+  <div class="two">
+    <div>
+      <p>For each cell, the system decides when its value is final.</p>
+      <p>Commit early: a timely map.<br>Wait longer: later readings can still improve it.</p>
+      <p>So the right way to compare methods is <b>error at the same mean wait</b>.</p>
+    </div>
+    <div>
+      <svg viewBox="0 0 400 300" width="100%">
+        <line x1="50" y1="250" x2="380" y2="250" stroke="#444"/>
+        <line x1="50" y1="250" x2="50" y2="30" stroke="#444"/>
+        <path d="M 60 60 C 120 160, 200 200, 370 215" fill="none" stroke="#999" stroke-width="3"/>
+        <path d="M 60 60 C 100 170, 170 215, 370 228" fill="none" stroke="#1f6fc5" stroke-width="3"/>
+        <text x="215" y="285" font-size="15" fill="#444">mean wait per cell</text>
+        <text x="10" y="150" font-size="15" fill="#444" transform="rotate(-90 20 150)">error</text>
+        <text x="250" y="195" font-size="14" fill="#777">fixed schedule</text>
+        <text x="235" y="245" font-size="14" fill="#1f6fc5">adaptive clock</text>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <h1>One wait for all cells is a poor fit</h1>
+  <div class="two">
+    <div>
+      <p><span class="blue">Cell A</span> sits just ahead of the swath. The next pass reaches it within the hour, so waiting buys a direct measurement.</p>
+      <p><span class="orange">Cell B</span> is on the far side. Nothing will see it for half a day, so waiting only delays the map.</p>
+      <p>A fixed-lag smoother gives both the same wait.</p>
+    </div>
+    <div>
+      <svg viewBox="0 0 400 300" width="100%">
+        <rect x="20" y="20" width="360" height="260" fill="none" stroke="#bbb"/>
+        <polygon points="90,20 160,20 130,280 60,280" fill="#1f6fc5" fill-opacity="0.18" stroke="#1f6fc5"/>
+        <path d="M 165 150 L 205 150" stroke="#1f6fc5" stroke-width="2" marker-end="url(#ar)"/>
+        <defs><marker id="ar" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 z" fill="#1f6fc5"/></marker></defs>
+        <rect x="175" y="95" width="22" height="22" fill="#1f6fc5"/>
+        <text x="203" y="112" font-size="16" fill="#1f6fc5">A</text>
+        <rect x="335" y="200" width="22" height="22" fill="#d9611f"/>
+        <text x="312" y="217" font-size="16" fill="#d9611f">B</text>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <h1>Diffusion models as priors</h1>
+  <p>A diffusion model learns the distribution of physical states from data: sharp fronts, vortices, filaments.</p>
+  <p>Score-based data assimilation conditions it on observations over a whole trajectory.</p>
+  <p>Streaming versions slide a window forward. Newer frames are noisier, older frames become clean.</p>
+  <p class="muted">In these samplers the noise depends only on the age of the frame. Every cell of a frame commits after the same delay.</p>
+</section>
+
+<section class="slide">
+  <h1>Idea: the noise level is a clock, one per cell</h1>
+  <div class="two">
+    <div>
+      <p>High noise: the cell is still open. Any later reading can reshape it.</p>
+      <p>Zero noise: the cell is committed and becomes context.</p>
+      <p>Give every cell its own noise level, and the question <i>when to commit</i> becomes <i>how fast each cell descends</i>.</p>
+    </div>
+    <div>
+      <svg viewBox="0 0 400 300" width="100%" id="gridsvg"></svg>
+      <p class="muted" style="font-size:2.4vh">frames left to right; darker = noisier</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <h1>Rule 1: readings enter at their own noise</h1>
+  <p>A reading with error r looks exactly like a cell noised to level r.</p>
+  <div class="eq">z = y,&nbsp;&nbsp; σ = r</div>
+  <p>If the cell already holds a sample at level σ, the two views combine:</p>
+  <div class="eq">σ<sub>new</sub> = (σ<sup>−2</sup> + r<sup>−2</sup>)<sup>−1/2</sup></div>
+  <p>One network does forecasting, filtering, smoothing and denoising. Only the noise map changes.</p>
+</section>
+
+<section class="slide">
+  <h1>Rule 2: the information gate</h1>
+  <p>For each live cell, how much would the readings of the next few steps tell us?</p>
+  <div class="eq">g = ½ log ( P<sup>f</sup> / P<sup>s</sup> )</div>
+  <p>P<sup>f</sup>: variance now. P<sup>s</sup>: expected variance after the upcoming readings.</p>
+  <p>While g &gt; ε, hold the cell at full noise. Then descend a few levels per step and commit.</p>
+  <p class="muted">ε plays the role of the lag: it sets the trade-off between wait and error.</p>
+</section>
+
+<section class="slide">
+  <h1>Where P<sup>f</sup> and P<sup>s</sup> come from</h1>
+  <p>From the diffusion model itself.</p>
+  <ul>
+    <li>Draw a short look-ahead ensemble: live frames plus a few future frames.</li>
+    <li>Weight each future cell by its <b>expected coverage</b>: orbit tracks, station rates, cloud climatology.</li>
+    <li>An ensemble Kalman calculation gives the variance each future reading would remove.</li>
+    <li>Localize in space and in time, so the ensemble does not see spurious long-range links.</li>
+  </ul>
+  <p>The gate plans around the next pass before the readings arrive.</p>
+</section>
+
+<section class="slide">
+  <h1>Why hold at full noise</h1>
+  <div class="two">
+    <div>
+      <p>A cell that has partly descended already carries a sampled value. The denoiser treats it as evidence, so a later reading moves it less.</p>
+      <p>Holding the cell empty lets every reading enter with full weight.</p>
+    </div>
+    <div>
+      <table>
+        <tr><th>Hourly ERA5, orbiters</th><th class="n">vs best fixed schedule</th></tr>
+        <tr><td>descend partway while waiting</td><td class="n">8 to 24% worse</td></tr>
+        <tr class="ours"><td>hold, then descend (gate)</td><td class="n">2 to 6% better</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <h1>Five test beds</h1>
+  <table>
+    <tr><th>Test bed</th><th>State</th><th>Observations</th></tr>
+    <tr><td>Kolmogorov flow</td><td>2-D turbulence, 64×64</td><td>one swath, two swaths, sparse</td></tr>
+    <tr><td>ERA5, 6-hourly</td><td>2 m temperature</td><td>stations, 1 or 3 orbiters, both</td></tr>
+    <tr><td>ERA5, hourly</td><td>2 m temperature, 32×64</td><td>stations, 1 or 3 orbiters, both</td></tr>
+    <tr><td>Sea surface temperature</td><td>Gulf Stream, 0.1°</td><td>real L3S retrievals with real clouds</td></tr>
+    <tr><td>Sea surface height</td><td>2020a ocean data challenge</td><td>4 nadir altimeters, + SWOT</td></tr>
+  </table>
+  <p style="margin-top:3vh">Same diffusion prior for every schedule. Each adaptive point is compared with the best fixed schedule at the same mean wait.</p>
+</section>
+
+<section class="slide">
+  <h1>Error against wait</h1>
+  <div class="fig"><img src="{{IMG:curves_2x2}}"></div>
+  <p class="muted">Blue sits below and to the left: lower error at the same wait, or the same error sooner.</p>
+</section>
+
+<section class="slide">
+  <h1>Gains follow predictable coverage</h1>
+  <table>
+    <tr><th>Test bed</th><th>Observing system</th><th class="n">vs best fixed schedule</th></tr>
+    <tr class="ours"><td>Kolmogorov</td><td>one swath</td><td class="n">−12 to −13%</td></tr>
+    <tr><td>Kolmogorov</td><td>two swaths / sparse</td><td class="n">−1 to −9% / −1 to −3%</td></tr>
+    <tr class="ours"><td>ERA5, 6-hourly</td><td>stations</td><td class="n">−3 to −7.5%</td></tr>
+    <tr class="ours"><td>ERA5, hourly</td><td>one orbiter</td><td class="n">−4 to −6%</td></tr>
+    <tr><td>ERA5, hourly</td><td>three orbiters</td><td class="n">−2 to −4%</td></tr>
+    <tr><td>ERA5</td><td>dense mixes</td><td class="n">about even</td></tr>
+    <tr><td>SST / SSH</td><td>clouds / altimeters</td><td class="n">up to −6% / −11% at short waits</td></tr>
+  </table>
+  <p style="margin-top:3vh">Sparse passes with long gaps: the clock helps most. Dense coverage: it matches the fixed schedule.</p>
+</section>
+
+<section class="slide">
+  <h1>Where the clock waits</h1>
+  <div class="fig"><img src="{{IMG:kol_mechanism}}"></div>
+  <p class="muted">Cells a swath reaches in 3 to 10 frames wait longest. Cells just observed, or with no pass soon, commit early. Lower error in every bin.</p>
+</section>
+
+<section class="slide">
+  <h1>The same on a real orbit</h1>
+  <div class="fig"><img src="{{IMG:era5h_mechanism}}"></div>
+  <p class="muted">Hourly ERA5, one polar orbiter: cells one to two hours before the next pass wait longest.</p>
+</section>
+
+<section class="slide">
+  <h1>Against classical estimators</h1>
+  <table>
+    <tr><th>Long waits, RMSE</th><th class="n">OI</th><th class="n">Diffusion (ours)</th><th class="n">EnKS, true equations</th></tr>
+    <tr><td>Kolmogorov, one swath</td><td class="n">2.37</td><td class="n"><b>0.80</b></td><td class="n">0.31</td></tr>
+    <tr><td>Kolmogorov, two swaths</td><td class="n">1.67</td><td class="n"><b>0.48</b></td><td class="n">0.11</td></tr>
+    <tr><td>ERA5 hourly, one orbiter</td><td class="n">0.690</td><td class="n"><b>0.621</b></td><td class="n">–</td></tr>
+    <tr><td>ERA5 hourly, three orbiters</td><td class="n">0.498</td><td class="n"><b>0.428</b></td><td class="n">–</td></tr>
+    <tr><td>SST, held-out retrievals</td><td class="n"><b>0.395</b></td><td class="n">0.420</td><td class="n">–</td></tr>
+  </table>
+  <p style="margin-top:3vh">OI uses the full space-time covariance of the training data. The smoother runs the exact flow equations: it shows what a perfect dynamical model adds.</p>
+</section>
+
+<section class="slide">
+  <h1>Ocean altimetry challenge</h1>
+  <div class="two">
+    <div>
+      <table>
+        <tr><th>Method</th><th class="n">4 nadirs</th><th class="n">+ SWOT</th></tr>
+        <tr><td>OI, challenge baseline</td><td class="n">0.83</td><td class="n">–</td></tr>
+        <tr><td>OI, ours</td><td class="n">0.909</td><td class="n">0.937</td></tr>
+        <tr><td>DUACS</td><td class="n">0.92</td><td class="n">0.92</td></tr>
+        <tr><td>MIOST</td><td class="n">0.93</td><td class="n">0.94</td></tr>
+        <tr><td>4DVarNet</td><td class="n">0.94</td><td class="n">0.95</td></tr>
+        <tr class="ours"><td>Diffusion posterior mean</td><td class="n">0.912</td><td class="n">0.933</td></tr>
+      </table>
+    </div>
+    <div>
+      <p>Score μ, higher is better.</p>
+      <p>Training is 2013, the test is autumn 2012 with a larger large-scale anomaly.</p>
+      <p>Lower learning rate plus random large-scale offsets in training: 0.894 → 0.912.</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <h1>Takeaways</h1>
+  <p>Give every grid cell its own diffusion noise level.</p>
+  <p>Let readings enter at their measurement noise.</p>
+  <p>Hold each cell open while upcoming readings still carry information, using the prior's own look-ahead ensemble and the known coverage.</p>
+  <p>The wait goes where the next pass is, and error drops at the same latency.</p>
+  <p class="muted" style="margin-top:3vh">Next: hybrid priors with a dynamical model, and a stronger prior on the altimetry challenge.</p>
+</section>
+
+<div class="foot" id="ctr"></div>
+<script>
+  const S = [...document.querySelectorAll('.slide')];
+  let i = 0;
+  function show(k) { i = Math.max(0, Math.min(S.length - 1, k)); S.forEach((s, j) => s.classList.toggle('on', j === i)); document.getElementById('ctr').textContent = (i + 1) + ' / ' + S.length; location.hash = i + 1; }
+  document.addEventListener('keydown', e => {
+    if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) show(i + 1);
+    if (['ArrowLeft', 'PageUp', 'Backspace'].includes(e.key)) show(i - 1);
+    if (e.key === 'Home') show(0);
+    if (e.key === 'End') show(S.length - 1);
+  });
+  document.addEventListener('click', e => show(e.clientX > innerWidth / 3 ? i + 1 : i - 1));
+  // per-cell noise grid for the "clock" slide: a swath moving right, cells ahead of it held open
+  (function () {
+    const g = document.getElementById('gridsvg'), nf = 10, nc = 8, w = 34, h = 30, x0 = 25, y0 = 20;
+    let s = '';
+    for (let f = 0; f < nf; f++) for (let c = 0; c < nc; c++) {
+      const age = nf - 1 - f, ahead = ((c - f + 20) % 8);
+      let lv = age >= 6 ? 0 : (ahead <= 2 ? 1 : Math.max(0, 1 - age / 5));
+      const shade = Math.round(250 - 190 * lv);
+      s += `<rect x="${x0 + f * w}" y="${y0 + c * h}" width="${w - 2}" height="${h - 2}" fill="${lv === 0 && age >= 6 ? '#ecebe6' : `rgb(${shade - 40},${shade - 10},${Math.min(255, shade + 25)})`}"/>`;
+    }
+    s += `<text x="${x0}" y="${y0 + nc * h + 22}" font-size="13" fill="#777">committed</text>`;
+    s += `<text x="${x0 + (nf - 3) * w}" y="${y0 + nc * h + 22}" font-size="13" fill="#777">live frames</text>`;
+    g.innerHTML = s;
+  })();
+  show(Math.max(0, (parseInt(location.hash.slice(1)) || 1) - 1));
+</script>
+</body>
+</html>

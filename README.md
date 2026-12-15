@@ -20,6 +20,15 @@ Baselines: filtering, smoothing (whole window), fixed lag, and "wait then descen
 
 Slides: [`artifacts/slides/`](artifacts/slides/) holds the deck source (one HTML file per slide, order in `deck.json`).
 
+## Diffusion-prior streaming assimilation (current main line)
+
+- `adc/` — the streaming sampler with per-cell noise levels and the gated clock (`core.py`), task definitions for Kolmogorov flow, hourly ERA5, SST and SSH (`tasks/`), training (`train_task.py`), sweeps (`run_task.py`, `submit_sweep.sh`), comparison at matched wait (`compare.py`), classical references (`baselines.py`, `enkf_kol.py`, `ssh_offline.py`) and figures.
+- `era5_diffusion/` — the six-hourly ERA5 test bed with a learned prior.
+- `results/` — compact result tables (one row per run, method, setting and observing system); the raw JSON and logs stay on netscratch.
+- `paper/` — ICML-format paper draft (`main.tex`, `main.pdf`).
+- `artifacts/talk/` — 20-minute talk as one self-contained HTML file (`build.py` inlines the figures).
+- `PROGRESS.md` — current status, main numbers and running experiments.
+
 ## Layout
 
 - `tier1/` — exact linear-Gaussian testbed: `lg.py` (system, patterns, Kalman/RTS, Rule 2 clock, streaming sampler), sweep and plot scripts, sbatch files.
