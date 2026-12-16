@@ -7,7 +7,7 @@
 
 \paragraph{Sea surface temperature.} The prior trains on daily MUR L4 anomalies over a $96 \times 96$ Gulf Stream box at $0.1^\circ$ from 2003 to 2021 and validates on 2022--2023. The test assimilates the real ACSPO L3S clear-sky retrievals of 2024 in six 60-day segments; 20\% of the retrievals, in blocks of $8 \times 8$ cells, are held out and used only for scoring. The reading noise is the root-mean-square difference between retrievals and MUR. Training masks are synthetic clouds: spatially smooth, temporally persistent random fields thresholded at a random cloud fraction. The expected coverage is the per-cell, per-month clear-sky frequency of 2022--2023.
 
-\paragraph{Sea surface height.} We follow the 2020a ocean data challenge: the NATL60 Gulf Stream simulation, along-track altimetry from TOPEX/Poseidon, Jason-1, Geosat-2 and Envisat, optionally with the nadir and wide-swath KaRIn data of SWOT, a 21-day spin-up and an evaluation from 22 October to 2 December 2012 on the challenge grid with the challenge metric. The prior trains on the reference fields of 2 January to 30 September 2013, with observation masks taken from the along-track geometry of the full year and shifted in time. The sampler runs on a $200 \times 200$ grid at $0.05^\circ$. Model selection uses December 2012. The streaming comparison in \cref{tab:main} uses an earlier prior trained on the same data; \cref{tab:ssh} reports the final prior.
+\paragraph{Sea surface height.} We follow the 2020a ocean data challenge: the NATL60 Gulf Stream simulation, along-track altimetry from TOPEX/Poseidon, Jason-1, Geosat-2 and Envisat, optionally with the nadir and wide-swath KaRIn data of SWOT, a 21-day spin-up and an evaluation from 22 October to 2 December 2012 on the challenge grid with the challenge metric. The prior trains on the reference fields of 2 January to 30 September 2013, with observation masks taken from the along-track geometry of the full year and shifted in time. The sampler runs on a $200 \times 200$ grid at $0.05^\circ$. The checkpoint and the placement of the window are selected on December 2012, a month outside both the training and the evaluation period. The streaming comparison in \cref{tab:main} uses an earlier prior trained on the same data; \cref{tab:ssh} reports the final prior.
 
 \section{Model and sampler}
 \label{app:model}
@@ -23,12 +23,3 @@ The noise grid has 15 levels spaced geometrically from 10 to 0.01, followed by z
 
 \paragraph{Ensemble Kalman smoother.} The forecast model integrates the generating equations at $128^2$. Sixty-four members start from random training frames. The analysis is a stochastic ensemble Kalman filter with perturbed readings, Gaspari--Cohn localization and relaxation to prior spread, applied to the truncated $64^2$ field; the fixed-lag smoother updates the stored ensembles of the previous 15 frames with the same innovations. We report the best of localization radii $\{4, 8, 16\}$ cells and relaxation factors $\{0.3, 0.7\}$ for each observing system.
 
-\section{Where the clock waits on real orbits}
-\label{app:era5h}
-
-\begin{figure}[h]
-\centering
-\includegraphics[width=\textwidth]{figures/era5h_mechanism.png}
-\caption{Adaptive clock on hourly ERA5 with one polar orbiter. Left: wait of every committed cell along one row over time, with observed cells outlined. Middle: mean wait against the time to the cell's next expected pass, with the constant wait of the fixed schedule at the same mean. Right: RMSE of the final estimate per bin.}
-\label{fig:era5h}
-\end{figure}

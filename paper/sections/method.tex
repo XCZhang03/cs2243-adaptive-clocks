@@ -29,7 +29,15 @@ z' = \tfrac{\sigma'^2}{\sigma^2}\, z + \Big(1 - \tfrac{\sigma'^2}{\sigma^2}\Big)
 \end{equation}
 applied elementwise, where $\sigma$ and $\sigma'$ are the current and next level of the cell. Cells that reach zero are committed and stay fixed as context. An ensemble of $M$ members runs in parallel, one sample per member.
 
-Two fixed schedules serve as references. The \emph{fixed-lag} schedule lowers the level of a frame of age $a$ to grid index $\lceil (a+1) K / (\ell + 1) \rceil$, so every cell commits at age $\ell$, as in rolling diffusion. The \emph{wait-then-descend} schedule holds every cell at full noise and then descends by $B$ grid levels per step so that it commits at age $D$; it lets readings accumulate before any denoising begins. Both schedules give every cell the same wait. The adaptive clock keeps the descent of wait-then-descend and replaces the common holding time with a per-cell decision.
+Two fixed schedules serve as references. The \emph{fixed-lag} schedule lowers the level of a frame of age $a$ to grid index $\lceil (a+1) K / (\ell + 1) \rceil$, so every cell commits at age $\ell$, as in rolling diffusion. The \emph{wait-then-descend} schedule holds every cell at full noise and then descends by $B$ grid levels per step so that it commits at age $D$; it lets readings accumulate before any denoising begins. Both schedules give every cell the same wait. The adaptive clock keeps the descent of wait-then-descend and gives each cell its own holding time, as \cref{fig:clocks} illustrates.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/clocks.pdf}
+\vspace{-5mm}
+\caption{Noise level of one cell against the age of its frame under the three clock rules, with a lag and deadline of seven steps and a budget of four grid levels per step. Fixed lag lowers the noise steadily from the first step; wait-then-descend holds every cell at $\sigmax$ and then descends quickly. The adaptive clock holds each cell for its own time: a cell that no pass will reach soon commits after three steps, while a cell next to an approaching swath holds until the pass has arrived and commits at age nine.}
+\label{fig:clocks}
+\end{figure}
 
 \subsection{The information gate}
 \label{sec:gate}
